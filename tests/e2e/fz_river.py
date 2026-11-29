@@ -1278,12 +1278,11 @@ async def run_8a(pg):
     # ---- 福新东路西幅桥：过渠（桥面可走、不掉水），东幅暗涵无桥 ----
     b = BR.get('fx1')
     if b:
-        # 人走人行道（桥宽 w 两边各 walk 宽），不走中间车行道：沿 t 偏 w/2 − walk/2
-        tt = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const b = M.BRIDGES.find(q => q.id === 'fx1'); return [b.t, b.walk || 2.6]; })()")
-        u = b['w'] / 2 - tt[1] / 2; ox, oz = tt[0][0] * u, tt[0][1] * u
-        e1 = await W(pg, b['x'] + ox + b['n'][0] * (b['half'] + 3), b['z'] + oz + b['n'][1] * (b['half'] + 3)); e2 = await W(pg, b['x'] + ox - b['n'][0] * (b['half'] + 3), b['z'] + oz - b['n'][1] * (b['half'] + 3))
-        mid = await W(pg, b['x'] + ox, b['z'] + oz)
-        okc = await go(pg, *e1, '→ 福新东路桥东头（人行道）') and await legs(pg, [mid, e2], True)
+        b_t = await pg.evaluate("(async () => (await import('/js/data/fz-river.js')).BRIDGES.find(q => q.id === 'fx1').t)()")
+        # fx1 斜跨入湖渠：渠沿 n 走，桥面沿 t 过渠（探针：u=±8.5 一头岸一头桥，v=±10 是渠水）→ 两头取 t 方向 ±(w/2+3) 附近的岸地
+        e1 = await landnear(pg, b['x'] - b_t[0] * (b['w'] / 2 + 3), b['z'] - b_t[1] * (b['w'] / 2 + 3)); e2 = await landnear(pg, b['x'] + b_t[0] * (b['w'] / 2 + 3), b['z'] + b_t[1] * (b['w'] / 2 + 3))
+        mid = await W(pg, b['x'], b['z'])
+        okc = await go(pg, *e1, '→ 福新东路桥一头') and await legs(pg, [mid, e2], True)
         ok('p:cross 福新东路 (west carriageway deck) on foot', okc and await near(pg, *e2, 2.5) and (await st(pg))['pos'][1] > -0.3, (await st(pg))['pos'])
         await legs(pg, [mid], True); R['perf']['p:fx1:deck'] = await sample4(pg, 'p:fx1:deck')
         okc = await legs(pg, [e2], True)
