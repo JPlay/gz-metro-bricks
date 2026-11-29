@@ -188,6 +188,10 @@ def build_south(g):
   # 再裁到 8A（化工河 / 西汊 / 北岸不进入）
   # 接缝在 clip 南缘附近，确保接缝缓冲区留下
   clip2 = box(X_WEST, Z_SOUTH - 8.0, X_EAST, Z_NORTH)
+  # 小美 93e2f83 走查：西 / 北两道临时合拢处湖水直贴合拢线，岸地只剩 ≤1 m（矮驳岸坡脚），走到合拢跟前就下了水。
+  # 湖水在合拢线内收 CAPL，留一条岸地平台（矮驳岸照常沿新水边走），合拢挡墙仍在原裁切线上。
+  CAPL = 3.5
+  clip2 = clip2.difference(box(X_WEST - 1, Z_SOUTH - 9.0, X_WEST + CAPL, Z_NORTH + 1)).difference(box(X_WEST - 1, Z_NORTH - CAPL, X_EAST + 1, Z_NORTH + 1))
   water_new = water_new.intersection(clip2).buffer(0)
   if water_new.geom_type == 'MultiPolygon':
     water_new = unary_union([p for p in water_new.geoms if p.area > 15])
@@ -375,7 +379,7 @@ def build_south(g):
   def add_cap_on(line_a, line_b, name):
     # 在裁切边上找与水面相交的最长段，放合拢墙
     edge = LineString([line_a, line_b])
-    hit = edge.intersection(water.buffer(1.2))
+    hit = edge.intersection(water.buffer(1.2 + CAPL))
     geoms = []
     if not hit.is_empty:
       if hit.geom_type == 'LineString':
@@ -411,7 +415,7 @@ def build_south(g):
     tx, tz = tx / L, tz / L
     nx_, nz_ = tz, -tx
     # 法向朝 8A 水面
-    if not water.contains(Point(mx + nx_ * 2, mz + nz_ * 2)):
+    if not water.contains(Point(mx + nx_ * (2 + CAPL), mz + nz_ * (2 + CAPL))):
       nx_, nz_ = -nx_, -nz_
     # 墙略退到 8A 内侧，挡住往 8B 走
     wall_p = (mx - nx_ * 0.7, mz - nz_ * 0.7)
