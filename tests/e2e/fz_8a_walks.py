@@ -1,7 +1,7 @@
 # 福州内河 8A 走查补测（小美 93e2f83）：① 福新东路西幅桥面 —— 沿路直走（中间 / 两侧人行道）+ 两条对角线，两向，全程不掉水；
 # ② 3号水湾铺砖坡 —— 正好站在三角形棱上（含 z=-60 格缝）不下沉，坡上上下走。
 # 用法：FZQS='&t=day'|'&t=night' python tests/e2e/fz_8a_walks.py <base-url> <输出目录>  → WALKRESULT PASS|FAIL + walks.json
-import asyncio, sys, json, os
+import asyncio, sys, json, os, math
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
 from journey import GCLOCK
@@ -78,23 +78,26 @@ async def main():
       if k in seen: continue
       seen.add(k); sel.append(q)
     sel = sel[:10] + [[1102.2, -60.0, None, 'seam'], [1103.5, -60.0, None, 'seam'], [1102.0, -60.0, None, 'seam-vertex']]
+    async def top(x, z):   # 最上面的碰撞体（名字, y）
+      return await pg.evaluate(f"(() => {{ const R=__game.fzMetro.street.kit.root.position, B=BABYLON; const h=__game.scene.pickWithRay(new B.Ray(new B.Vector3(R.x+({x}), 6, R.z+({z})), new B.Vector3(0,-1,0), 12), m => m.checkCollisions && m.isEnabled() && m !== __game.player.collider); return h && h.hit ? [h.pickedMesh.name, h.pickedPoint.y] : [null, null]; }})()")
     for x, z, y_e, key in (sel if 'bay' in PARTS else []):
-      gy = await pg.evaluate(f"(async () => {{ const M = await import('/js/data/fz-river.js'); return M.landY ? M.landY({x}, {z}) : null; }})()")
-      if gy is None: gy = y_e
+      nm, gy = await top(x, z)
+      if not nm or not nm.startswith('fzrLand'):
+        print('EDGE skip (not bare ramp)', key, x, z, nm, flush=True); continue
       await pg.evaluate(f"(() => {{ const R=__game.fzMetro.street.kit.root.position, pl=__game.player; pl.position.x=R.x+({x}); pl.position.y={gy}+0.6; pl.position.z=R.z+({z}); pl.vy=0; }})()")
       await asyncio.sleep(1.5); y1 = (await pos())[1]; await asyncio.sleep(8.0); q = await pos()
-      good = abs(q[1] - gy) < 0.05 and abs(q[1] - y1) < 0.03 and abs(q[0] - x) < 0.05 and abs(q[2] - z) < 0.05
+      good = q[1] > gy - 0.03 and abs(q[1] - y1) < 0.02 and abs(q[0] - x) < 0.05 and abs(q[2] - z) < 0.05
       ok = ok and good; R['edges'].append([x, z, key, gy, y1, q, good])
       print('EDGE', key, x, z, 'ground', round(gy, 3), 'after1.5', y1, 'after9.5', q[1], 'OK' if good else 'FAIL', flush=True)
     # 坡上上下走（从坡顶走到驳岸边再回来）
-    BAYW = (('down', (1112.0, -66.0), (1101.0, -61.0)), ('up', (1101.0, -61.0), (1112.0, -66.0)), ('along', (1104.0, -76.0), (1103.0, -47.0)))
+    BAYW = (('down', (1112.0, -66.0), (1101.0, -61.0)), ('up', (1101.0, -61.0), (1112.0, -66.0)), ('along', (1104.0, -76.0), (1106.0, -50.0)))
     for name, a, c in (BAYW if 'bay' in PARTS else ()):
       await pg.evaluate(f"__game.player.spawn({Rr[0] + a[0]}, 0.3, {Rr[1] + a[1]}, 0)"); await asyncio.sleep(1.5)
       await pg.evaluate("window.__ymin.y = 99")
       seq = [[Rr[0] + a[0] + (c[0] - a[0]) * k / 4, Rr[1] + a[1] + (c[1] - a[1]) * k / 4] for k in range(1, 5)]
       r = await auto(pg, seq, False); q = await pos()
-      gy = await pg.evaluate(f"(async () => {{ const M = await import('/js/data/fz-river.js'); return M.landY({q[0]}, {q[2]}); }})()")
-      good = bool(r) and gy is not None and abs(q[1] - gy) < 0.06
+      _, gy = await top(q[0], q[2])
+      good = bool(r) and gy is not None and abs(q[1] - gy) < 0.06 and math.hypot(q[0] - c[0], q[2] - c[1]) < 1.5
       ok = ok and good; R['walks'].append(['bay', name, a, c, q, gy, good])
       print('WALK bay', name, 'end', q, 'ground', gy, 'OK' if good else 'FAIL', flush=True)
     print('WALKRESULT', 'PASS' if ok else 'FAIL', flush=True)

@@ -104,6 +104,10 @@ export class Player {
     if (dy < 0 && blocked) {
       if (!this.grounded && this.airTime > 0.35) this.landed = true;
       this.grounded = true; this.vy = 0; this.airTime = 0;
+      // 福州内河地面（fzrLand* 碰撞网格）托底：椭球中心正好落在斜三角形的棱上时，moveWithCollisions 每帧往下滑一点（3号水湾铺砖坡
+      // 约 0.08 m/s 下沉，小美 93e2f83）。站稳后向下打一条只看 fzrLand 的短射线，脚比地面低就抬回地面。只抬不压、只在 30 cm 内，台阶 / 桥 / 别的碰撞体不受影响。
+      const g = this.scene.pickWithRay(new B.Ray(new B.Vector3(p.x, p.y + 0.3, p.z), new B.Vector3(0, -1, 0), 0.6), this._landPred || (this._landPred = m => m.checkCollisions && m.isEnabled() && m.name.startsWith('fzrLand')));
+      if (g && g.hit && g.pickedPoint.y > p.y + 0.004 && g.pickedPoint.y < p.y + 0.3) p.y = g.pickedPoint.y;
     } else {
       this.grounded = false; this.airTime += dt; if (snap) this.vy = 0;
       if (dy > 0 && blocked) this.vy = Math.min(this.vy, 0);
