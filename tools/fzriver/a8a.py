@@ -239,6 +239,10 @@ def build_south(g):
                       (1099.9, -68.6), (1100.7, -72.8), (1086.0, -72.8)])
   water = water.difference(box(1100.9, -72.4, 1114.0, -50.5)).buffer(0)
   water = unary_union([water, PIER_BAY, box(1096.0, -74.6, 1100.9, -72.4)]).buffer(0)
+  # 小美 23:20 ② / 11-29：水湾东岸原来一路台阶状小凹口（石栏之字、凹口立面从低角看成一道暗缝）→ 东岸拉成一条直线
+  # (1099.1,-56.6) → (1107.05,-43.4)：线西全是水、线东全是岸地；北头接原来的东北角
+  _ER = box(1097.0, -56.6, 1109.5, -43.4)
+  water = water.difference(_ER).union(Polygon([(1097.0, -56.6), (1099.1, -56.6), (1107.05, -43.4), (1097.0, -43.4)]).intersection(water.union(_ER).buffer(0)).intersection(_ER)).buffer(0)
   if water.geom_type == 'MultiPolygon':
     water = unary_union([p for p in water.geoms if p.area > 8])
   land = region.difference(water).buffer(0)

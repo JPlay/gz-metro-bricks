@@ -70,12 +70,38 @@ def build(g, ctx):
     if NL is not None: f = min(f, NL.distance(p) / 4.0)
     f = min(f, bnd.distance(p) / TAPB, KEEP.distance(p) / 3.0)
     return max(0.0, f)
-  def Y(x, z):
+  # 小美 23:20 ①：3号水湾铺砖坡改成一整片单坡平面——不用分环 smoothstep（会起伏、起棱），改成离「圆顺后的水湾岸线」的线性坡：
+  # 水面先做 R=7 m 闭运算（填掉岸线小凹口 / 尖角，坡里就不会有脊线），离它 0 → 驳岸顶 -2，线性升到 LR 处回 0。
+  PR, LR = 7.0, 5.4
+  WSM = water.intersection(PAVEZ.buffer(20)).buffer(PR, quad_segs=16).buffer(-PR, quad_segs=16).buffer(0)
+  def taperP(x, z):
+    p = Point(x, z); return max(0.0, min(1.0, bnd.distance(p) / TAPB, KEEP.distance(p) / 3.0))
+  def Yold(x, z):
     d = S.distance(Point(x, z))
     if d >= D[-1] - 1e-3: return 0.0
     base = -DROP if d <= D[1] else -DROP * (1 - smooth((d - D[1]) / (D[-1] - D[1])))
-    y = base * taper(x, z)
+    return base * taper(x, z)
+  def Ypave(x, z):
+    p = Point(x, z); d = 0.0 if WSM.contains(p) else WSM.distance(p)
+    return -DROP * (1 - min(1.0, d / LR)) * taperP(x, z)
+  def wPave(x, z):   # 水湾南北两头 4 m 内和湖岸草带的坡渐变接上
+    if not PAVEZ.contains(Point(x, z)): return 0.0
+    return max(0.0, min(1.0, (z + 80) / 4.0, (-40 - z) / 4.0))
+  def Yraw(x, z):
+    w = wPave(x, z)
+    if w <= 0: return Yold(x, z)
+    if S.distance(Point(x, z)) >= D[-1] - 1e-3: return 0.0
+    return Yold(x, z) * (1 - w) + Ypave(x, z) * w
+  def Y(x, z):
+    y = Yraw(x, z)
     return 0.0 if y > -0.004 else round(y, 3)
+  # 自检：铺砖带外缘（离墙 6 m）处单坡是否已回到 0（否则会和外面步道层错台）
+  _mx = 0.0
+  for xx in frange(1086, 1122, 0.5):
+    for zz in frange(-80, -40, 0.5):
+      ds = S.distance(Point(xx, zz))
+      if 5.5 < ds < 6.0 and land.contains(Point(xx, zz)): _mx = min(_mx, Ypave(xx, zz) * wPave(xx, zz))
+  print('8A bay plane: band-edge min y', round(_mx, 3))
   for w in lake_w: w[4] = 8 if id(w) in railed else 7   # 8 = 矮驳岸 + 驳岸顶矮石栏 + 看不见的挡墙（3号水湾）
   Bk = [None] + [S.buffer(d, quad_segs=3).simplify(0.12).buffer(0) for d in D[1:]]
   band = land.intersection(Bk[-1]).buffer(0)
@@ -126,7 +152,7 @@ def build(g, ctx):
   # 渐变段按 ≤2 m 切开，墙顶跟着 taper 的非线性走，和草带边一致（否则长段线性墙顶和草带对不上，墙面上露出一道绿线）
   for w in lake_w:
     L = math.hypot(w[2] - w[0], w[3] - w[1]); sg = w[5] if len(w) > 5 else 1; rl = 1 if w[4] == 8 else 0
-    hy = lambda t: round(-DROP * taper(w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t), 3)
+    hy = lambda t: round(min(0.0, Yraw(w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t)) if wPave(w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t) > 0 else -DROP * taper(w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t), 3)
     ya, yb, ym = hy(0), hy(1), hy(0.5)
     n = 1 if (abs(ya - yb) < 0.05 and abs(ym - (ya + yb) / 2) < 0.05) else max(1, math.ceil(L / 2.0))
     for k in range(n):
