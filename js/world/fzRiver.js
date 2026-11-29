@@ -342,13 +342,22 @@ export class FzRiverStreet extends XmStreet {
       const mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2;
       if (this._d2epass && inD2E(mx, mz)) continue;   // 已进细节格子，避免 400 m 岸墙合成一个包围盒
       if (!this.c2ok(mz, mx)) continue;
-      this.wallFaceOne(w, GR, col);
+      this.wallFaceOne(w, GR, col, w[4] === 1 && this.underFx(mx, mz));
     }
   }
-  wallFaceOne(w, GR, col) {
+  /** 8A 福新东路西幅平桥面（y≈0）底下：岸墙只画墙面、墙顶压低到桥面下，不画压顶条石（否则压顶 0.06 m 从沥青里冒出一道道浅色弧线，小美 93e2f83） */
+  underFx(x, z) {
+    if (!FZR.a8a) return false;
+    const b = this._fx1 !== undefined ? this._fx1 : (this._fx1 = BRIDGES.find(q => q.id === 'fx1') || null); if (!b) return false;
+    const dx = x - b.x, dz = z - b.z, u = dx * b.t[0] + dz * b.t[1], v = dx * b.n[0] + dz * b.n[1];
+    return Math.abs(u) <= b.w / 2 + 0.3 && Math.abs(v) <= b.half + 0.6;
+  }
+  wallFaceOne(w, GR, col, under = false) {
     GR = GR || this.kit.g('granite'); col = col || hex(WALLC);
     let [ax, az, bx, bz] = w; if (w[5] > 0) [ax, az, bx, bz] = [bx, bz, ax, az];   // 法线朝水
-    GR.quad([ax, 0.02, az], [bx, 0.02, bz], [bx, WY - 0.4, bz], [ax, WY - 0.4, az], col);
+    const top = under ? -0.08 : 0.02;
+    GR.quad([ax, top, az], [bx, top, bz], [bx, WY - 0.4, bz], [ax, WY - 0.4, az], col);
+    if (under) return;
     const L = Math.hypot(bx - ax, bz - az);
     // 压顶条石（常开：远看河岸一道亮线）
     const dx = (bx - ax) / L, dz = (bz - az) / L, lx = dz * w[5], lz = -dx * w[5];   // l = 朝岸上

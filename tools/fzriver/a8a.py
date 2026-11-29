@@ -459,6 +459,12 @@ def build_south(g):
     t_r = (-t_r[0], -t_r[1]); n_r = (-n_r[0], -n_r[1])
   w_fx = 18.0   # 渠是 1:4 宽，桥按比例收，避免 34 m 路面盖住两岸变成广场
   half_fx = target_hw + 3.2
+  # 小美 93e2f83 走查：路面横过渠的整段都要是桥面 —— 这里正好是渠口分叉的水潭，渠斜着过路，
+  # 原来 ±(hw+3.2) 的桥面盖不住路宽内的水（直走 / 对角都会掉水）。桥心沿渠退 2 m、沿路偏 0.9 m，
+  # 桥长取「路宽 ±9 m 内水面沿路方向的最远点」+ 0.8 m（采样见 /tmp/fxfit.mjs：水在 v∈[-15.1, 15.1]），两头落在平地上。
+  FX_DU, FX_DV = -2.0, 0.9
+  bx, bz = bx + t_r[0] * FX_DU + n_r[0] * FX_DV, bz + t_r[1] * FX_DU + n_r[1] * FX_DV
+  half_fx = 15.9
   b = {
     'id': 'fx1', 'river': 'fb', 's': -1,
     'x': round(bx, 2), 'z': round(bz, 2),
@@ -477,21 +483,38 @@ def build_south(g):
       (bx + n_r[0] * lat + t_r[0] * along, bz + n_r[1] * lat + t_r[1] * along),
     ]
   # gap polygon under the deck
-  gap = rect(bx, bz, t_r[0], t_r[1], -half_fx - 0.4, half_fx + 0.4, -(w_fx / 2 - 0.2), (w_fx / 2 - 0.2))
+  # rect(…, t, a0, a1, b0, b1)：a 沿 t（渠向 = 桥宽 u）、b 沿 n（路向 = 桥长 v）。以前 a/b 写反了（桥面沿 n 跨 ±half，
+  # 留口却沿 t 跨 ±half），half≈w/2 时看不出；桥加长后必须按桥面真方向留口。
+  gap = rect(bx, bz, t_r[0], t_r[1], -(w_fx / 2 - 0.2), (w_fx / 2 - 0.2), -half_fx - 0.4, half_fx + 0.4)
   GAPS.append(gap)
-  # mark flag=1 on new walls under the bridge
-  for w in W8:
-    mid = Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)
-    if gap.buffer(0.6).contains(mid):
-      w[4] = 1
-  b['foot'] = rect(bx, bz, t_r[0], t_r[1], -half_fx, half_fx, -w_fx / 2, w_fx / 2)
+  # 桥面下的岸墙 / 栏杆一律留口（flag 1）：按留口多边形把墙段切开（以前只看中点，长墙段一半在桥下也整段保留，桥面中间横着一道墙）
+  gapB = gap.buffer(0.6)
+  def _cut(W):
+    out = []
+    for w in W:
+      seg = LineString([(w[0], w[1]), (w[2], w[3])])
+      if w[4] != 0 or not seg.intersects(gapB):
+        out.append(w); continue
+      ins = seg.intersection(gapB); outs = seg.difference(gapB)
+      for geom, fl in ((ins, 1), (outs, 0)):
+        parts = [geom] if geom.geom_type == 'LineString' else [q for q in getattr(geom, 'geoms', []) if q.geom_type == 'LineString']
+        for q in parts:
+          if q.length < 0.05: continue
+          c = list(q.coords)
+          # 保持原方向（side 标记依赖方向）
+          if (c[-1][0] - c[0][0]) * (w[2] - w[0]) + (c[-1][1] - c[0][1]) * (w[3] - w[1]) < 0: c = c[::-1]
+          out.append([round(c[0][0], 2), round(c[0][1], 2), round(c[-1][0], 2), round(c[-1][1], 2), fl] + list(w[5:]))
+    return out
+  _n0 = len(WALL); WALL[:] = _cut(WALL); g['WALL'] = WALL
+  print('8A fx1 gap: walls', _n0, '->', len(WALL), 'flag1 under deck', sum(1 for w in WALL if w[4] == 1 and LineString([(w[0], w[1]), (w[2], w[3])]).within(gapB.buffer(0.1))))
+  b['foot'] = rect(bx, bz, t_r[0], t_r[1], -w_fx / 2, w_fx / 2, -half_fx, half_fx)
   # 桥头引道（接到福新东路路面）
   for sg in (-1, 1):
     ROADS.append({
       'id': 'fx1' + ('e' if sg > 0 else 'w'),
       'name': '福新东路',
       'poly': rect(bx, bz, n_r[0] * sg, n_r[1] * sg,
-                   target_hw + 2.0, target_hw + 7.0,
+                   half_fx - 1.0, half_fx + 4.0,
                    -(w_fx / 2 - 2.0), (w_fx / 2 - 2.0)),
       'dir': [n_r[0] * sg, n_r[1] * sg],
       'w': w_fx - 4.0, 'stub': True, 'a8a': True,
