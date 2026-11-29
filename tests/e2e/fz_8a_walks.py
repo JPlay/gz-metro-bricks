@@ -90,12 +90,12 @@ async def main():
       ok = ok and good; R['edges'].append([x, z, key, gy, y1, q, good])
       print('EDGE', key, x, z, 'ground', round(gy, 3), 'after1.5', y1, 'after9.5', q[1], 'OK' if good else 'FAIL', flush=True)
     # 坡上上下走（从坡顶走到驳岸边再回来）
-    BAYW = (('down', (1112.0, -66.0), (1101.0, -61.0)), ('up', (1101.0, -61.0), (1112.0, -66.0)), ('along', (1104.0, -76.0), (1106.0, -50.0)))
+    BAYW = (('down', (1112.0, -66.0), (1101.0, -61.0)), ('up', (1101.0, -61.0), (1112.0, -66.0)), ('along', (1108.5, -76.0), (1107.5, -50.0)))
     for name, a, c in (BAYW if 'bay' in PARTS else ()):
       await pg.evaluate(f"__game.player.spawn({Rr[0] + a[0]}, 0.3, {Rr[1] + a[1]}, 0)"); await asyncio.sleep(1.5)
       await pg.evaluate("window.__ymin.y = 99")
       seq = [[Rr[0] + a[0] + (c[0] - a[0]) * k / 4, Rr[1] + a[1] + (c[1] - a[1]) * k / 4] for k in range(1, 5)]
-      r = await auto(pg, seq, False); q = await pos()
+      r = await auto(pg, seq, False); await asyncio.sleep(1.0); q = await pos()
       _, gy = await top(q[0], q[2])
       good = bool(r) and gy is not None and abs(q[1] - gy) < 0.06 and math.hypot(q[0] - c[0], q[2] - c[1]) < 1.5
       ok = ok and good; R['walks'].append(['bay', name, a, c, q, gy, good])
