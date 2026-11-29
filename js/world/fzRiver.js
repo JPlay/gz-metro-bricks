@@ -1997,8 +1997,10 @@ export class FzRiverStreet extends XmStreet {
         const dx = (bx - ax) / L, dz = (bz - az) / L, lx = dz * sg, lz = -dx * sg;   // l = 朝岸上（数据里 sg=1，已核：+l 一侧是草带，-l 一侧是水）
         const fo = -0.035, e = 0.02, wo = -0.06, wi = 0.40;   // 墙面朝水外移 3.5 cm（防和草皮裙边共面闪绿线）；压顶 = 朝水挑出 6 cm + 往岸上压 40 cm，朝水一条立边
         const fe = 0.05;   // 墙面两头各伸 5 cm，外移后转角不留缝
-        GR.quad([ax + lx * fo - dx * fe, ya + 0.02, az + lz * fo - dz * fe], [bx + lx * fo + dx * fe, yb + 0.02, bz + lz * fo + dz * fe], [bx + lx * fo + dx * fe, WY - 0.4, bz + lz * fo + dz * fe], [ax + lx * fo - dx * fe, WY - 0.4, az + lz * fo - dz * fe], RC);
-        GR.quad([ax + lx * wo - dx * e, ya + 0.08, az + lz * wo - dz * e], [bx + lx * wo + dx * e, yb + 0.08, bz + lz * wo + dz * e], [bx + lx * wi + dx * e, yb + 0.08, bz + lz * wi + dz * e], [ax + lx * wi - dx * e, ya + 0.08, az + lz * wi - dz * e], CP);
+        GR.quad([ax + lx * fo - dx * fe, ya + 0.07, az + lz * fo - dz * fe], [bx + lx * fo + dx * fe, yb + 0.07, bz + lz * fo + dz * fe], [bx + lx * fo + dx * fe, WY - 0.4, bz + lz * fo + dz * fe], [ax + lx * fo - dx * fe, WY - 0.4, az + lz * fo - dz * fe], RC);
+        // 11-29 ②：水湾铺砖是单坡（约 0.37），压顶内沿若平放会被坡面盖住一半，转角处露出一块暗三角——内沿跟着坡抬起；两头多伸 4 cm
+        const ec = railed ? 0.04 : e, ti = railed ? 0.37 * wi + 0.03 : 0;
+        GR.quad([ax + lx * wi - dx * ec, ya + 0.08 + ti, az + lz * wi - dz * ec], [bx + lx * wi + dx * ec, yb + 0.08 + ti, bz + lz * wi + dz * ec], [bx + lx * wo + dx * ec, yb + 0.08, bz + lz * wo + dz * ec], [ax + lx * wo - dx * ec, ya + 0.08, az + lz * wo - dz * ec], CP);   // 11-29：顶面绕向朝上（原来朝下被剔除，沿墙低角看透出一线水色）
         GR.quad([ax + lx * wo - dx * e, ya + 0.08, az + lz * wo - dz * e], [bx + lx * wo + dx * e, yb + 0.08, bz + lz * wo + dz * e], [bx + lx * wo, yb - 0.10, bz + lz * wo], [ax + lx * wo, ya - 0.10, az + lz * wo], CPF);
         if (railed) {   // 小美 A：3号水湾矮石栏跟着降到驳岸压顶上（同 flag 6 那套条石，进细节格子 granite 同批，不加 draw）
           const mx = (ax + bx) / 2, mz = (az + bz) / 2, ox = lx * 0.2, oz = lz * 0.2, ym = (ya + yb) / 2 + 0.08, ry = yawOf(dx, dz), n = Math.max(1, Math.round(L / 2.3));
