@@ -13,7 +13,7 @@ import { XmStreet, textPaint, FONT, FONT_EN, facadePaint } from './xmStreet.js';
 import { hex, mix, Geo } from '../core/geo.js';
 import { bucketMat } from './kit.js';
 import * as D from './decor.js';
-import { FZR, WY, RIVERS, BRIDGES, PIERS, KIOSKS, isWater, isLand, isDry, inPoly, shoreFor, soffitAt, deckAt, humpRise, pierNext, ROUTE, STOPS, nextStop, useNet, netOfKiosk, levelAt, inChamber, LOCK, LOCK_STATE, ROUTES, routesOfPier, hudLine } from '../data/fz-river.js';
+import { FZR, WY, RIVERS, BRIDGES, PIERS, KIOSKS, isWater, isLand, isFlatLand, isDry, inPoly, shoreFor, soffitAt, deckAt, humpRise, pierNext, ROUTE, STOPS, nextStop, useNet, netOfKiosk, levelAt, inChamber, LOCK, LOCK_STATE, ROUTES, routesOfPier, hudLine } from '../data/fz-river.js';
 import { FzBoat } from '../game/fzBoat.js';
 import { Haze, RIVER_HAZE } from '../game/haze.js';
 import { installTileCull } from './tileCull.js';
@@ -106,7 +106,7 @@ export class FzRiverStreet extends XmStreet {
   river() {
     const k = this.kit;
     this.facades();
-    this.walls(); this.bridges(); this.piers(); if (FZR.c2) this.c2Static(); else this.sharedDecks(); if (FZR.a3) this.a3Static(); if (FZR.a4) this.a4Static(); if (FZR.a5) this.a5Static(); if (FZR.a6) this.a6Static(); if (FZR.a6b) this.a6bStatic(); if (FZR.a7a) this.a7aStatic(); if (FZR.a7b) this.a7bStatic(); if (FZR.a7c) this.a7cStatic(); if (FZR.b3) this.b3Static(); this.stepsDown(); this.unders(); this.roads(); this.houses(); this.trees(); this.promenade(); if (FZR.b3) this.lakeLamps(); if (FZR.a7b) this.a7bLamps(); if (FZR.a7c) this.a7cLamps(); if (FZR.sfqx) this.sanfang(); if (FZR.lakeBox) this.backdrops(); if (LOCK) this.lockStatic(); if (KIOSKS.fzxm_B) this.xihuPark();
+    this.walls(); this.bridges(); this.piers(); if (FZR.c2) this.c2Static(); else this.sharedDecks(); if (FZR.a3) this.a3Static(); if (FZR.a4) this.a4Static(); if (FZR.a5) this.a5Static(); if (FZR.a6) this.a6Static(); if (FZR.a6b) this.a6bStatic(); if (FZR.a7a) this.a7aStatic(); if (FZR.a7b) this.a7bStatic(); if (FZR.a7c) this.a7cStatic(); if (FZR.a8a) this.a8aStatic(); if (FZR.b3) this.b3Static(); this.stepsDown(); this.unders(); this.roads(); this.houses(); this.trees(); this.promenade(); if (FZR.b3) this.lakeLamps(); if (FZR.a7b) this.a7bLamps(); if (FZR.a7c) this.a7cLamps(); if (FZR.a8a) this.a8aLamps(); if (FZR.sfqx) this.sanfang(); if (FZR.lakeBox) this.backdrops(); if (LOCK) this.lockStatic(); if (KIOSKS.fzxm_B) this.xihuPark();
     k.group('g0');   // 上面直接画的东西（桥、码头、台阶、马路、牌坊…）常开：单独封一组，别被并进第一个细节格子
     if (this._nhjw || this._nhjH) {
       if (this._nhjw) { for (const t of this._nhjw) this.banyanNear(...t); this._nhjw = null; }
@@ -187,15 +187,32 @@ export class FzRiverStreet extends XmStreet {
   /* ---------- 地面 / 水面（三角网，碰撞体按 60 m 格子分开） ---------- */
   groundAndWater() {
     const k = this.kit, PV = k.g('pave'), WA = k.g('paint@sea');
-    const GRASS = hex('#79A85A'), SKIRTC = hex('#BDB7AA'), PAVEC = hex('#CFC9BD');   // 2A：西湖公园一带的岸地 / 外圈画成草地（小美：站在牌楼、码头、栈道、柳堤看不到白边）
+    const GRASS = hex('#79A85A'), SKIRTC = hex('#BDB7AA'), PAVEC = hex('#CFC9BD'), G8T = hex('#739B52'), G8B = hex('#577E42'), GRASS8F = hex('#739B52');   // 8A 草：比 3B 原色降亮 10%、降饱和 20%（实拍后与琴亭湖草对齐，见 shots8a/handoff/grass_compare.jpg）   // 2A：西湖公园一带的岸地 / 外圈画成草地（小美：站在牌楼、码头、栈道、柳堤看不到白边）
     const add = (G, T, y, col) => {   // y：数 或 (x, z) => y（2A：湖 + 闸上游水面高 0.5 m）
       for (const c of Object.values(T)) {
         const P = c.p, I = c.i, base = G.p.length / 3;
+        if (c.y) {   // 8A 湖岸矮驳岸：格子自带每点高度。坡上的三角（任一点低于步道层）画进 solid 草地（无铺砖纹、按面法线受光），其余照旧铺地
+          const S = k.solid, Y = c.y, base2 = G.p.length / 3;
+          for (let j = 0; j < P.length; j += 2) G.push(P[j], Y[j / 2], P[j + 1], 0, 1, 0, typeof col === 'function' ? col(P[j], P[j + 1]) : col);
+          for (let j = 0; j < I.length; j += 3) {
+            const a = I[j], b = I[j + 1], d = I[j + 2];
+            if ((Y[a] > -0.05 && Y[b] > -0.05 && Y[d] > -0.05) || (c.pv && c.pv[j / 3])) { G.i.push(base2 + a, base2 + b, base2 + d); continue; }   // pv：3号水湾坡上铺地砖直落压顶
+            const A = [P[a * 2], Y[a], P[a * 2 + 1]], Bv = [P[b * 2], Y[b], P[b * 2 + 1]], Dv = [P[d * 2], Y[d], P[d * 2 + 1]];
+            const ux = Bv[0] - A[0], uy = Bv[1] - A[1], uz = Bv[2] - A[2], vx = Dv[0] - A[0], vy = Dv[1] - A[1], vz = Dv[2] - A[2];
+            let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+            { nx *= 0.2; nz *= 0.2; const l2 = Math.hypot(nx, ny, nz) || 1; nx /= l2; ny /= l2; nz /= l2; }   // 面法线压向上：仍是平涂分面，但朝阳那几面不发荧光
+            const s0 = S.p.length / 3, yc = (A[1] + Bv[1] + Dv[1]) / 3, tt = 0.35 * Math.min(1, Math.max(0, -yc / 2)), gc = G8T.map((v, q) => v + (G8B[q] - v) * tt);   // 坡顶 G8T → 坡脚 G8B（每面一色）
+            for (const V of [A, Bv, Dv]) S.push(V[0], V[1], V[2], nx, ny, nz, gc);
+            S.i.push(s0, s0 + 1, s0 + 2);
+          }
+          continue;
+        }
         for (let j = 0; j < P.length; j += 2) G.push(P[j], typeof y === 'function' ? y(P[j], P[j + 1]) : y, P[j + 1], 0, 1, 0, typeof col === 'function' ? col(P[j], P[j + 1]) : col);
         for (let j = 0; j < I.length; j += 3) G.i.push(base + I[j], base + I[j + 1], base + I[j + 2]);
       }
     };
-    add(PV, FZR.land, 0, PAVEC);
+    const a8c = FZR.a8a && FZR.a8a.clip, TILE8 = hex('#A39C8E');
+    add(PV, FZR.land, 0, (x, z) => (a8c && x >= a8c[0] && x <= a8c[2] && z >= a8c[1] && z <= a8c[3]) ? TILE8 : PAVEC);
     if (KIOSKS.fzxm_B) {   // 西湖公园一带的岸地盖一层草（园路 / 步道 / 栈桥都画在上面）；西边白马河岸和闸不动
       const G = k.solid, inZ = (x, z) => x > -346 && x < -270 && z > 110.6 && z < 240;
       for (const c of Object.values(FZR.land)) { const P = c.p, I = c.i;
@@ -214,17 +231,19 @@ export class FzRiverStreet extends XmStreet {
       let skirt = FZR.skirt;
       if (bz || az || a7z || a7cz) {   // 3B / 5 / 7A / 7C：可走范围外一圈用岸地同款铺地，不要发白的空地
         const P = FZR.skirt.p, I = FZR.skirt.i, Ia = [], Ib = [];
-        const hitP = (x, z) => inBZ(x, z) || inA5Z(x, z) || inA6Z(x, z) || inA7Z(x, z) || inA7CZ(x, z);
+        const c8 = FZR.a8a && FZR.a8a.clip, in8 = (x, z) => !!c8 && x > c8[0] - 70 && x < c8[2] + 70 && z > c8[1] - 20 && z < c8[3] + 70;   // 8A：范围外一圈画草地（对岸不发白）
+        const hitP = (x, z) => !in8(x, z) && (inBZ(x, z) || inA5Z(x, z) || inA6Z(x, z) || inA7Z(x, z) || inA7CZ(x, z));
         for (let j = 0; j < I.length; j += 3) { const hit = [I[j], I[j + 1], I[j + 2]].some(q => hitP(P[q * 2], P[q * 2 + 1])) || hitP((P[I[j] * 2] + P[I[j + 1] * 2] + P[I[j + 2] * 2]) / 3, (P[I[j] * 2 + 1] + P[I[j + 1] * 2 + 1] + P[I[j + 2] * 2 + 1]) / 3); (hit ? Ib : Ia).push(I[j], I[j + 1], I[j + 2]); }
         skirt = { p: P, i: Ia }; add(PV, [{ p: P, i: Ib }], -0.01, PAVEC);
       }
-      add(k.solid, [skirt], -0.01, (KIOSKS.fzxm_B || pk || FZR.c2 || qp) ? ((x, z) => ((KIOSKS.fzxm_B && x > -620 && x < -190 && z > 60 && z < 600) || inPk(x, z) || z < c2z || inD2(x, z) || inQ(x, z)) ? GRASS : SKIRTC) : SKIRTC); }
+      const c8b = FZR.a8a && FZR.a8a.clip, in8b = (x, z) => !!c8b && x > c8b[0] - 70 && x < c8b[2] + 70 && z > c8b[1] - 20 && z < c8b[3] + 70;
+      add(k.solid, [skirt], -0.01, (KIOSKS.fzxm_B || pk || FZR.c2 || qp || c8b) ? ((x, z) => in8b(x, z) ? GRASS8F : ((KIOSKS.fzxm_B && x > -620 && x < -190 && z > 60 && z < 600) || inPk(x, z) || z < c2z || inD2(x, z) || inQ(x, z)) ? GRASS : SKIRTC) : SKIRTC); }
     if (FZR.d2) add(WA, [FZR.d2.mouth.water], WY, hex('#2F6670'));   // 2D 琼东河口远景水面：和内河同高、同色（小美 2D ⑥：看不出接缝） add(WA, [FZR.lakeFar], (LOCK ? WY + LOCK.rise : WY) - 0.03, hex('#2F6670'));
     for (const [x0, z0, x1, z1] of FZR.lakeShore) { const L = Math.hypot(x1 - x0, z1 - z0); k.g('granite').box((x0 + x1) / 2, (WY - 0.2) / 2, (z0 + z1) / 2, 0.5, -WY + 0.2, L + 0.3, hex('#8E887C'), yawOf(x1 - x0, z1 - z0), 0, 0, 1, NO); }
     // 碰撞：每格一个不可见网格
     const colMesh = (T, y, name) => {
       for (const [key, c] of Object.entries(T)) {
-        const P = [], I = c.i.slice(); for (let j = 0; j < c.p.length; j += 2) P.push(c.p[j], typeof y === 'function' ? y(c.p[j], c.p[j + 1]) : y, c.p[j + 1]);
+        const P = [], I = c.i.slice(); for (let j = 0; j < c.p.length; j += 2) P.push(c.p[j], c.y ? c.y[j / 2] : (typeof y === 'function' ? y(c.p[j], c.p[j + 1]) : y), c.p[j + 1]);
         const m = new B.Mesh(name + key, this.scene), vd = new B.VertexData(); vd.positions = P; vd.indices = I; vd.normals = []; B.VertexData.ComputeNormals(P, I, vd.normals); vd.applyToMesh(m);
         m.parent = k.root; m.isVisible = false; m.checkCollisions = true; m.isPickable = true; m.metadata = { collider: true }; m.computeWorldMatrix(true); m.freezeWorldMatrix(); k.colliders.push(m);
       }
@@ -319,17 +338,26 @@ export class FzRiverStreet extends XmStreet {
   wallFaces() {
     const GR = this.kit.g('granite'), col = hex(WALLC), dark = hex('#6E685C');
     for (const w of FZR.wall) {
-      if (w[4] === 3 || w[4] === 5) continue;   // 5 = 2D 琼东河口矮挡墙（walls 里画），不画整面岸墙
+      if (w[4] === 3 || w[4] === 5 || w[4] === 7 || w[4] === 8) continue;   // 7 = 8A 湖岸矮驳岸（a8aStatic 画）；5 = 2D 琼东河口矮挡墙（walls 里画），不画整面岸墙
       const mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2;
       if (this._d2epass && inD2E(mx, mz)) continue;   // 已进细节格子，避免 400 m 岸墙合成一个包围盒
       if (!this.c2ok(mz, mx)) continue;
-      this.wallFaceOne(w, GR, col);
+      this.wallFaceOne(w, GR, col, w[4] === 1 && this.underFx(mx, mz));
     }
   }
-  wallFaceOne(w, GR, col) {
+  /** 8A 福新东路西幅平桥面（y≈0）底下：岸墙只画墙面、墙顶压低到桥面下，不画压顶条石（否则压顶 0.06 m 从沥青里冒出一道道浅色弧线，小美 93e2f83） */
+  underFx(x, z) {
+    if (!FZR.a8a) return false;
+    const b = this._fx1 !== undefined ? this._fx1 : (this._fx1 = BRIDGES.find(q => q.id === 'fx1') || null); if (!b) return false;
+    const dx = x - b.x, dz = z - b.z, u = dx * b.t[0] + dz * b.t[1], v = dx * b.n[0] + dz * b.n[1];
+    return Math.abs(u) <= b.w / 2 + 0.3 && Math.abs(v) <= b.half + 0.6;
+  }
+  wallFaceOne(w, GR, col, under = false) {
     GR = GR || this.kit.g('granite'); col = col || hex(WALLC);
     let [ax, az, bx, bz] = w; if (w[5] > 0) [ax, az, bx, bz] = [bx, bz, ax, az];   // 法线朝水
-    GR.quad([ax, 0.02, az], [bx, 0.02, bz], [bx, WY - 0.4, bz], [ax, WY - 0.4, az], col);
+    const top = under ? -0.08 : 0.02;
+    GR.quad([ax, top, az], [bx, top, bz], [bx, WY - 0.4, bz], [ax, WY - 0.4, az], col);
+    if (under) return;
     const L = Math.hypot(bx - ax, bz - az);
     // 压顶条石（常开：远看河岸一道亮线）
     const dx = (bx - ax) / L, dz = (bz - az) / L, lx = dz * w[5], lz = -dx * w[5];   // l = 朝岸上
@@ -351,6 +379,16 @@ export class FzRiverStreet extends XmStreet {
           GR.box(mx - rx * 0.12, 0.74, mz - rz * 0.12, 0.16, 0.1, L, hex('#B5AE9F'), ry, 0, 0, 1, NO);   // 扶手条石
           for (let i = 0; i <= n; i++) { const t = i / n; GR.box(ax + (bx - ax) * t - rx * 0.12, 0.38, az + (bz - az) * t - rz * 0.12, 0.2, 0.72, 0.2, hex('#A8A193'), ry, 0, 0, 1, NO); }
         });
+      } else if (flag === 6) {   // 8A 3号水湾岸：矮石栏（同 flag 0 一套，进细节格子同材质合批）+ 看不见的高挡墙
+        k.col(mx - rx * 0.2, 0.5, mz - rz * 0.2, 0.4, 8, L, { ry, name: 'colLake' });
+        this.det(mx, mz, () => {
+          const GR = k.g('granite'), n = Math.max(1, Math.round(L / 2.3));
+          GR.box(mx - rx * 0.12, 0.62, mz - rz * 0.12, 0.14, 0.08, L, hex('#B5AE9F'), ry, 0, 0, 1, NO);
+          for (let i = 0; i <= n; i++) { const t = i / n; GR.box(ax + (bx - ax) * t - rx * 0.12, 0.31, az + (bz - az) * t - rz * 0.12, 0.16, 0.6, 0.16, hex('#A8A193'), ry, 0, 0, 1, NO); }
+        });
+      } else if (flag === 8) {   // 8A 3号水湾矮驳岸：矮石栏在 a8aStatic 跟驳岸顶走；这里只留看不见的高挡墙
+        k.col(mx - rx * 0.2, 0.5, mz - rz * 0.2, 0.4, 8, L, { ry, name: 'colLake' });
+      } else if (flag === 7) {   // 8A 湖岸矮驳岸：不立栏、不挡（可以走下草坡到水边；落水照旧「回到岸上」）
       } else if (flag === 2) {   // 河道尽头：暗洞（河继续往外流）+ 挡墙
         k.col(mx - rx * 0.3, 1, mz - rz * 0.3, 0.6, 8, L, { ry, name: 'colCap' });
         const GR = k.g('granite');
@@ -434,7 +472,7 @@ export class FzRiverStreet extends XmStreet {
         if (b.style === 'fufei') { this.fufei(b); if (b.plate) { const uv = A.draw(1.8, 0.45, textPaint([b.plate], { bg: '#6E675B', fg: '#F2E2B0' }), 70); for (const su of [-1, 1]) { const [qx, qz] = F.P(su * (w / 2 + 0.02), 0); A.quad(qx, (b.deckY || 0) + 0.45, qz, 1.8, 0.45, Math.atan2(b.t[0] * su, -b.t[1] * su), uv); } } continue; }
         const [cx, cz] = F.P(0, 0), road = b.kind === 'road';
         GR.box(cx, dY - 0.2, cz, w, 0.4, 2 * half, hex(road ? '#9C978C' : '#A39C8E'), F.ryN, 0, 0, 1, NO);
-        if (road && ((FZR.a3 && (FZR.a3.bridges || []).includes(b.id)) || (FZR.a4 && (FZR.a4.bridges || []).includes(b.id)) || (FZR.a5 && (FZR.a5.bridges || []).includes(b.id) && b.kind === 'road') || (FZR.a6 && (FZR.a6.bridges || []).includes(b.id)) || (FZR.a6b && (FZR.a6b.bridges || []).includes(b.id) && b.style !== 'fufei') || b.a4 || b.a5 || b.a6 || b.a6b || b.a7c || b.b3 || (FZR.b3 && FZR.b3.grey && FZR.b3.grey.bridges.includes(b.id)))) this.a3Deck(b, F, w, half);   // 3B 路桥同款（小美 3A：不用 asphalt 桶）   // 小美 11-17：3A 路桥桥面 = 深灰沥青 + 标线（原 asphalt 材质反天光，白天像一块深蓝的洞）
+        if (road && ((FZR.a3 && (FZR.a3.bridges || []).includes(b.id)) || (FZR.a4 && (FZR.a4.bridges || []).includes(b.id)) || (FZR.a5 && (FZR.a5.bridges || []).includes(b.id) && b.kind === 'road') || (FZR.a6 && (FZR.a6.bridges || []).includes(b.id)) || (FZR.a6b && (FZR.a6b.bridges || []).includes(b.id) && b.style !== 'fufei') || b.a4 || b.a5 || b.a6 || b.a6b || b.a7c || b.a8a || b.b3 || (FZR.b3 && FZR.b3.grey && FZR.b3.grey.bridges.includes(b.id)))) this.a3Deck(b, F, w, half);   // 3B 路桥同款（小美 3A：不用 asphalt 桶）   // 小美 11-17：3A 路桥桥面 = 深灰沥青 + 标线（原 asphalt 材质反天光，白天像一块深蓝的洞）
         else if (road) k.g('asphalt').box(cx, 0.008, cz, w - 1.6, 0.012, 2 * half, hex('#7E8084'), F.ryN, 0, 0, 1, NO);
         // 桥墩：贴岸墙的两块（不进水道中间，船好过）
         const U = [...(FZR.unders || []), ...(FZR.undersC || [])].find(u => u.bridge === b.id);
@@ -475,6 +513,13 @@ export class FzRiverStreet extends XmStreet {
           } else if (b.railStyle === 'jianshan') {   // 涧山巷：最矮石栏，双幅短巷桥
             const H = b.parapetH || 0.68;
             GR.box(px, H / 2, pz, 0.22, H, 2 * half - 0.2, hex('#B1AA9C'), F.ryN, 0, 0, 1, NO);
+          } else if (b.railStyle === 'fuxin') {   // 8A 福新东路西幅：栏改成石柱+横杆，不要一整块墙；侧梁+底板把桥洞补严
+            const H = b.parapetH || 0.95;
+            k.metal.box(px, (dY || 0) + H, pz, 0.07, 0.07, 2 * half - 0.2, hex('#5A636C'), F.ryN, 0, 0, 1, NO);
+            k.metal.box(px, (dY || 0) + H * 0.55, pz, 0.05, 0.05, 2 * half - 0.2, hex('#5A636C'), F.ryN, 0, 0, 1, NO);
+            for (let v = -half + 0.3; v <= half - 0.2; v += 1.8) { const [qx, qz] = F.P(su * (w / 2 - 0.15), v); GR.box(qx, (dY || 0) + H / 2, qz, 0.16, H, 0.16, hex('#A8A193'), 0, 0, 0, 1, NO); }
+            const [gx, gz] = F.P(su * (w / 2 - 0.22), 0);
+            GR.box(gx, (dY || 0) - 0.45, gz, 0.36, 0.7, 2 * half - 0.3, hex('#7A7468'), F.ryN, 0, 0, 1, NO);
           } else {
             GR.box(px, 0.5, pz, 0.3, 1.0, 2 * half - 0.2, hex('#B1AA9C'), F.ryN, 0, 0, 1, NO);
             // 5 河口近景：镜头贴着六一中路东栏外棱掠射。granite（env=0.12，F0=0）在掠射角 Schlick 仍会拉出天光，
@@ -490,6 +535,10 @@ export class FzRiverStreet extends XmStreet {
               k.g('paint@matt').box(ex, 1.0, ez, 0.12, 0.12, 2 * half - 0.2, hex('#8E887C'), F.ryN, 0, 0, 1, NO);
             }
           }
+        }
+        if (b.a8a) {   // 福新东路西幅：补全桥底板，桥洞下加一层暗水影，避免甲板下露出黑洞三角
+          GR.box(cx, (dY || 0) - 0.28, cz, w - 0.2, 0.24, 2 * half - 0.1, hex('#7A7468'), F.ryN, 0, 0, 1, NO);
+          k.g('paint@sea').box(...F.P(0, 0).flatMap((c, j) => j ? [WY + 0.006, c] : [c]), w, 0.004, 2 * hw, hex('#1C4148'), F.ryN, 0, 0, 1, NO);
         }
         if (b.tall) {   // 更深的主梁 + 中央分隔带；抬高后梁底在 deckY-1.3，岸上能从桥下走过
           GR.box(cx, dY - 0.85, cz, w, 0.9, 2 * half, hex('#8A8476'), F.ryN, 0, 0, 1, NO);
@@ -1837,6 +1886,11 @@ export class FzRiverStreet extends XmStreet {
   }
   treeBlobAt(x, z, fx, fz, s, kind, up, i) {
     const P = this.kit.solid, trunk = hex('#6B5A48'), G = ['#2F6B34', '#3A7A3C', '#2A5F30', '#447F3A'];
+    if (kind === 'a8') {   // 8A 对岸树带：直干 + 圆冠（不是压扁的伞）
+      P.tubeTaper([x, -0.2, z], [x, 4.0 * s, z], 0.7 * s, 0.38 * s, trunk, 5, false);
+      P.ellipsoid(x + fx * 0.4, 5.6 * s, z + fz * 0.4, 6.4 * s, 5.0 * s, 6.0 * s, hex(G[i % 4]), 1, i * 0.7);
+      return;
+    }
     if (kind === 'lake') {
       P.tube([x, 0, z], [x + fx * 0.8, 4.2 * s, z + fz * 0.8], 0.5 * s, hex('#5E4E3E'), 5, false);
       P.ellipsoid(x + fx * 1.2, 5.0, z + fz * 1.2, 5.4, 2.6, 5.4, hex('#7FB347'), 1);
@@ -1882,7 +1936,218 @@ export class FzRiverStreet extends XmStreet {
     if (!FZR.d2) { const bx = S.x + dx * 6, bz = S.z + dz * 6; P.box(bx, 3, bz, 12, 6, 0.4, hex('#F1EEE6'), ry); k.col(bx, 3, bz, 12, 6, 0.6, { ry, name: 'colBack' }); }
     for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) P.ellipsoid(S.x + dx * (1 + i * 1.6) + tx * sd * 3.2, 3.2, S.z + dz * (1 + i * 1.6) + tz * sd * 3.2, 0.5, 0.6, 0.5, hex('#D7262E'), 1);
   }
-  /** 石牌（灰石块 + 两面刻字，同 fzAttr.stone）：正面朝 (fx, fz) */
+  /** 8A：南半湖合拢墙 + 远景、环湖步道 #A39C8E、3号码头栈桥与牌、晋安湖名牌。 */
+  a8aStatic() {
+    const A = FZR.a8a, k = this.kit, P = k.solid, GR = k.g('granite');
+    if (!A) return;
+    for (const S of A.plates || []) this.stoneSign(S.x, S.z, S.f[0], S.f[1], 3.2, 1.35, S.lines.filter(Boolean));
+    if (A.pier3 && A.pier3.sign) this.a8aPierPlate(A.pier3.sign);
+    const At = this.atlas, A8F = (...a) => At.quad(...a), TILE = hex('#A39C8E');
+    const LB = (A.lake && A.lake.band) || 6.5;
+    // 小美 ②：远景楼往后推、压低，换成本代码库里的暖色带窗福州楼（mod 立面贴图进图集，同一 draw；夜里约 30% 窗亮）
+    const WARM = ['#E3D9C6', '#D9CBB0', '#E6D5BC', '#D4C3A6'];
+    // 22:54 ②：相邻远景楼宽度互相插进去（米色楼身斜插到隔壁立面前，像一块块三角楔子）——按最近邻间距收窄，太近的后一栋不画
+    const FARQ = A.far || [], farNN = FARQ.map((q, i) => { let m = 1e9; FARQ.forEach((r, j) => { if (j !== i) m = Math.min(m, Math.hypot(r[0] - q[0], r[1] - q[1])); }); return m; });
+    FARQ.forEach((q, i) => {
+      if (farNN[i] < 11 && FARQ.some((r, j) => j < i && Math.hypot(r[0] - q[0], r[1] - q[1]) < 11)) return;
+      const [x, z, fx, fz] = q, ry = yawOf(fx, fz), tx = fz, tz = -fx;
+      const fl = 4, h = fl * 3 + ((i * 5) % 3) * 0.4, w = Math.min(14 + (i % 3) * 3, farNN[i] < 11 ? 14 : farNN[i] - 3), d = 9 + (i % 2) * 1.5;
+      P.box(x, h / 2, z, w, h, d, hex(WARM[i % 4]), ry, 0, 0, 1, NO);
+      P.box(x, h + 0.25, z, w + 0.6, 0.5, d + 0.6, hex('#8C7A66'), ry, 0, 0, 1, NO);   // 檐口压顶（暖灰，不是白边）
+      // 22:54 ②：远景楼离机位 60~120 m，立面贴图只离楼身 3 cm 会深度打架（米色楼身锯齿状斜插到窗立面前，像三角楔子）→ 外移 18 cm，楼身略缩不露缝
+      const fo8 = 0.18;
+      A8F(x + fx * (d / 2 + fo8), h / 2, z + fz * (d / 2 + fo8), w + 2 * fo8, h, Math.atan2(fx, -fz), this.fac['m' + fl + (i % 2)]);
+      for (const se of [-1, 1]) A8F(x + tx * se * (w / 2 + fo8), h / 2, z + tz * se * (w / 2 + fo8), d + 2 * fo8, h, Math.atan2(tx * se, -tz * se), this.fac['m' + fl + ((i + 1) % 2)]);
+    });
+    // 对岸 / 远景楼前一排树（遮楼脚；进 kit.solid 合批，不加 draw）
+    (A.trees8 || []).forEach(([x, z, fx, fz, sc], i) => this.treeBlobAt(x, z, fx, fz, sc, 'a8', 1, i));
+    if (A.lake && A.lake.ring) {
+      const ring = A.lake.ring, c = A.lake.c, nR = ring.length / 2;
+      const caps = A.caps || (A.capWall ? [A.capWall] : []);
+      for (let i = 0; i < nR; i++) {
+        const ax = ring[2 * i], az = ring[2 * i + 1], bx = ring[2 * ((i + 1) % nR)], bz = ring[2 * ((i + 1) % nR) + 1];
+        const len = Math.hypot(bx - ax, bz - az); if (len < 0.35 || len > 24) continue;
+        const tx = (bx - ax) / len, tz = (bz - az) / len, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        let nx = tz, nz = -tx;
+        const test = 1.2, wA = isWater(mx + nx * test, mz + nz * test), wB = isWater(mx - nx * test, mz - nz * test);
+        if (wA && wB) continue;
+        if (wA && !wB) { nx = -nx; nz = -nz; }
+        else if (!wA && !wB && c && (c[0] - mx) * nx + (c[1] - mz) * nz > 0) { nx = -nx; nz = -nz; }
+        const cx = mx + nx * (LB * 0.48), cz = mz + nz * (LB * 0.48);
+        if (isWater(cx, cz) || isWater(mx + nx * 2.2, mz + nz * 2.2)) continue;
+        // 半岛窄腰两侧步道会叠砖，对岸水面近于 4.8 m 的段跳过
+        let inland = 0;
+        for (let t = 0.4; t <= 12; t += 0.4) {
+          if (isWater(mx + nx * t, mz + nz * t)) { inland = t; break; }
+        }
+        if (inland && inland < 4.8) continue;
+        let skip = false;
+        for (const W of caps) {
+          const nLake = (W.n[0] * ((c ? c[0] : mx) - W.x) + W.n[1] * ((c ? c[1] : mz) - W.z)) >= 0 ? 1 : -1;
+          const side = (cx - W.x) * W.n[0] + (cz - W.z) * W.n[1];
+          const along = (cx - W.x) * W.t[0] + (cz - W.z) * W.t[1];
+          if (side * nLake < -0.2 && Math.abs(along) < W.len / 2 + 3) { skip = true; break; }
+        }
+        // 3号码头入口附近不要再铺岸上步道，免得跟栈桥抢画面
+        const J0 = A.pier3;
+        if (J0) {
+          const ex = J0.entrance || (J0.sign ? [J0.sign.x, J0.sign.z] : null);
+          if (ex && Math.hypot(cx - ex[0], cz - ex[1]) < 10) skip = true;
+        }
+        if (skip) continue;
+        // 8A 地面已是 #A39C8E，不再叠一层会打架的碎砖
+      }
+    }
+    // 小美 ①：过了入湖口的湖岸 = 矮驳岸（顶高出水面约 1 m，两头渐变回步道层）：墙面 + 深色压顶条石（不要白边）
+    { const RC = hex(WALLC), CP = hex('#7D776B'), CPF = hex('#6A645A');
+      for (const [ax0, az0, bx0, bz0, ya0, yb0, sg, railed] of A.lowWalls || []) {
+        let ax = ax0, az = az0, bx = bx0, bz = bz0, ya = ya0, yb = yb0; if (sg > 0) { [ax, az, bx, bz] = [bx, bz, ax, az]; [ya, yb] = [yb, ya]; }   // 法线朝水
+        const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
+        const dx = (bx - ax) / L, dz = (bz - az) / L, lx = dz * sg, lz = -dx * sg;   // l = 朝岸上（数据里 sg=1，已核：+l 一侧是草带，-l 一侧是水）
+        const fo = -0.035, e = 0.02, wo = -0.06, wi = 0.40;   // 墙面朝水外移 3.5 cm（防和草皮裙边共面闪绿线）；压顶 = 朝水挑出 6 cm + 往岸上压 40 cm，朝水一条立边
+        const fe = 0.05;   // 墙面两头各伸 5 cm，外移后转角不留缝
+        GR.quad([ax + lx * fo - dx * fe, ya + 0.07, az + lz * fo - dz * fe], [bx + lx * fo + dx * fe, yb + 0.07, bz + lz * fo + dz * fe], [bx + lx * fo + dx * fe, WY - 0.4, bz + lz * fo + dz * fe], [ax + lx * fo - dx * fe, WY - 0.4, az + lz * fo - dz * fe], RC);
+        // 11-29 ②：水湾铺砖是单坡（约 0.37），压顶内沿若平放会被坡面盖住一半，转角处露出一块暗三角——内沿跟着坡抬起；两头多伸 4 cm
+        const ec = railed ? 0.04 : e, ti = railed ? 0.37 * wi + 0.03 : 0;
+        GR.quad([ax + lx * wi - dx * ec, ya + 0.08 + ti, az + lz * wi - dz * ec], [bx + lx * wi + dx * ec, yb + 0.08 + ti, bz + lz * wi + dz * ec], [bx + lx * wo + dx * ec, yb + 0.08, bz + lz * wo + dz * ec], [ax + lx * wo - dx * ec, ya + 0.08, az + lz * wo - dz * ec], CP);   // 11-29：顶面绕向朝上（原来朝下被剔除，沿墙低角看透出一线水色）
+        GR.quad([ax + lx * wo - dx * e, ya + 0.08, az + lz * wo - dz * e], [bx + lx * wo + dx * e, yb + 0.08, bz + lz * wo + dz * e], [bx + lx * wo, yb - 0.10, bz + lz * wo], [ax + lx * wo, ya - 0.10, az + lz * wo], CPF);
+        if (railed) {   // 小美 A：3号水湾矮石栏跟着降到驳岸压顶上（同 flag 6 那套条石，进细节格子 granite 同批，不加 draw）
+          const mx = (ax + bx) / 2, mz = (az + bz) / 2, ox = lx * 0.2, oz = lz * 0.2, ym = (ya + yb) / 2 + 0.08, ry = yawOf(dx, dz), n = Math.max(1, Math.round(L / 2.3));
+          this.det(mx, mz, () => {
+            const G2 = k.g('granite');
+            G2.box(mx + ox, ym + 0.62, mz + oz, 0.14, 0.08, L, hex('#B5AE9F'), ry, 0, 0, 1, NO);
+            for (let i = 0; i <= n; i++) { const t = i / n, yp = ya + (yb - ya) * t + 0.08; G2.box(ax + (bx - ax) * t + ox, (yp + ym + 0.62) / 2, az + (bz - az) * t + oz, 0.16, ym + 0.62 - yp, 0.16, hex('#A8A193'), ry, 0, 0, 1, NO); }
+          });
+        }
+      }
+    }
+    // 8A 临时合拢墙：墙身沿 t 方向（以前按 n 转了 90°，墙横插进湖心、下面还悬空），墙脚落到水下
+    for (const W of (A.caps || (A.capWall ? [A.capWall] : []))) {
+      const ry = yawOf(W.t[0], W.t[1]);
+      const face = hex('#8A8376'), joint = hex('#5C574E'), cope = hex('#9A9385');
+      // 小美 ③：两道合拢墙都立在矮驳岸后面的岸地上，不再画墙身 / 白压顶（像坝）；只留看不见的挡墙
+      void face; void joint; void cope;
+      k.col(W.x, 1.2, W.z, 0.8, 8, W.len + 4, { ry, name: 'colCap' });
+    }
+    // 3号码头（小美 11-25：栈桥是主体）：按影像弯形栈桥架在水面上，桥面与岸齐平（#A39C8E），细钢栏、细桩落水；
+    // 东南根部一段引桥跨岸墙接岸，岸侧入口立牌。桥面 y=0 不会触发落水；桩下、栈桥与东岸之间是一弯开阔水湾。
+    const J = A.pier3;
+    if (J && J.spine && J.spine.length >= 4) {
+      const sp = [];
+      for (let i = 0; i < J.spine.length; i += 2) sp.push([J.spine[i], J.spine[i + 1]]);
+      if (J.gang) sp.push([J.gang[0], J.gang[1]]);   // 根部顺势折向东北接岸（引桥同宽同栏，岸头敞开）
+      const Mt = k.metal, RAIL = hex('#4F5861'), PILE = hex('#6E6A62'), FASCIA = hex('#8C8578');
+      const top = J.deckTop != null ? J.deckTop : 0.03, TH = 0.22, railH = 1.05;
+      const gangN = J.gang ? 1 : 0;
+      const deckRun = (pts, Wd, openEnd) => {
+        const acc = [0];
+        for (let i = 0; i < pts.length - 1; i++) acc.push(acc[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+        const total = acc[acc.length - 1] || 1;
+        const at = s => {
+          const ss = Math.max(0, Math.min(total, s));
+          let i = 0; while (i < acc.length - 2 && acc[i + 1] < ss) i++;
+          const a = pts[i], b = pts[i + 1], seg = acc[i + 1] - acc[i] || 1, u = (ss - acc[i]) / seg;
+          return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, tx: (b[0] - a[0]) / seg, tz: (b[1] - a[1]) / seg };
+        };
+        const N = Math.max(2, Math.ceil(total / 0.45));   // 小美 ④：弯段切细（同一批材质合并，不加 draw）
+        for (let i = 0; i < N; i++) {
+          const s0 = total * i / N, s1 = total * (i + 1) / N, Q = at((s0 + s1) / 2), len = s1 - s0 + 0.06, ry = yawOf(Q.tx, Q.tz);
+          GR.box(Q.x, top - TH / 2, Q.z, Wd, TH, len, TILE, ry, 0, 0, 1, NO);                 // 桥面
+          GR.box(Q.x, top - TH - 0.16, Q.z, Wd - 0.5, 0.32, len, FASCIA, ry, 0, 0, 1, NO);   // 桥面下纵梁（暗一点，侧面看得出桥面薄）
+          k.col(Q.x, top - TH / 2, Q.z, Wd, TH + 0.06, len, { ry, name: 'colDeck' });
+        }
+        // 急弯处补一块方形桥面，盖住两段桥面外侧之间的三角缺口
+        for (let i = 1; i < pts.length - 1; i++) {
+          const p = pts[i], t0 = [p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]], t1 = [pts[i + 1][0] - p[0], pts[i + 1][1] - p[1]];
+          const l0 = Math.hypot(t0[0], t0[1]) || 1, l1 = Math.hypot(t1[0], t1[1]) || 1; if ((t0[0] * t1[0] + t0[1] * t1[1]) / (l0 * l1) > 0.94) continue;
+          const ry = yawOf(t0[0] / l0 + t1[0] / l1, t0[1] / l0 + t1[1] / l1);
+          GR.box(p[0], top - TH / 2 - 0.012, p[1], Wd, TH, Wd, TILE, ry, 0, 0, 1, NO);
+          GR.box(p[0], top - TH - 0.16, p[1], Wd - 0.5, 0.32, Wd - 0.5, FASCIA, ry, 0, 0, 1, NO);
+          k.col(p[0], top - TH / 2, p[1], Wd, TH + 0.06, Wd, { ry, name: 'colDeck' });
+        }
+        // 栏杆：按两侧偏移折线画（内侧折角取斜接点、外侧取倒角），急弯处栏杆不会戳进桥面 / 横穿走道
+        const dR = Wd / 2 - 0.06;
+        // 小美 ④：引桥只留外侧一道栏（内侧朝水湾那道不画，留看不见的挡墙）
+        let iC = -1, inSu = 0;
+        if (gangN > 0 && pts.length > gangN + 1) {
+          iC = pts.length - 1 - gangN; const a0 = pts[iC - 1], c0 = pts[iC], b0 = pts[iC + 1];
+          const t0 = [c0[0] - a0[0], c0[1] - a0[1]], t1 = [b0[0] - c0[0], b0[1] - c0[1]];
+          inSu = (t0[1] * t1[0] - t0[0] * t1[1]) > 0 ? 1 : -1;
+        }
+        for (const su of [-1, 1]) {
+          const rp = [];
+          for (let i = 0; i < pts.length; i++) {
+            if (su === inSu && i > iC) break;
+            const pa = pts[Math.max(0, i - 1)], pb = pts[Math.min(pts.length - 1, i + 1)], p = pts[i];
+            const t0 = i > 0 ? [p[0] - pa[0], p[1] - pa[1]] : [pb[0] - p[0], pb[1] - p[1]], t1 = i < pts.length - 1 ? [pb[0] - p[0], pb[1] - p[1]] : t0;
+            const l0 = Math.hypot(t0[0], t0[1]) || 1, l1 = Math.hypot(t1[0], t1[1]) || 1;
+            const n0 = [t0[1] / l0 * su, -t0[0] / l0 * su], n1 = [t1[1] / l1 * su, -t1[0] / l1 * su];
+            const cosT = (t0[0] * t1[0] + t0[1] * t1[1]) / (l0 * l1);
+            if (cosT > 0.94) { const m = [n0[0] + n1[0], n0[1] + n1[1]], ml = Math.hypot(m[0], m[1]) || 1; rp.push([p[0] + m[0] / ml * dR, p[1] + m[1] / ml * dR]); continue; }
+            const inner = n0[0] * t1[0] + n0[1] * t1[1] > 0;
+            if (inner) { const m = [n0[0] + n1[0], n0[1] + n1[1]], ml = Math.hypot(m[0], m[1]) || 1, c = Math.max(0.2, Math.sqrt((1 + cosT) / 2)); rp.push([p[0] + m[0] / ml * dR / c, p[1] + m[1] / ml * dR / c]); }
+            else { rp.push([p[0] + n0[0] * dR, p[1] + n0[1] * dR]); rp.push([p[0] + n1[0] * dR, p[1] + n1[1] * dR]); }
+          }
+          let acc2 = 0, nextPost = 0;
+          for (let i = 0; i < rp.length - 1; i++) {
+            const a = rp[i], b = rp[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.02) continue;
+            const ry = yawOf(b[0] - a[0], b[1] - a[1]), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+            Mt.box(mx, top + railH, mz, 0.05, 0.05, L + 0.04, RAIL, ry, 0, 0, 1, NO);          // 扶手
+            k.col(mx, top + 0.6, mz, 0.1, 1.2, L + 0.1, { ry, name: 'colParapet' });
+            while (nextPost <= acc2 + L + 1e-3) { const u = (nextPost - acc2) / L; Mt.box(a[0] + (b[0] - a[0]) * u, top + railH / 2, a[1] + (b[1] - a[1]) * u, 0.05, railH, 0.05, RAIL, 0, 0, 0, 1, NO); nextPost += 1.2; }
+            acc2 += L;
+          }
+          { const e = rp[rp.length - 1]; Mt.box(e[0], top + railH / 2, e[1], 0.05, railH, 0.05, RAIL, 0, 0, 0, 1, NO); }
+          if (su === inSu) {   // 引桥内侧：看不见的挡墙
+            const c0 = pts[iC], e0 = pts[pts.length - 1], tx = e0[0] - c0[0], tz = e0[1] - c0[1], L = Math.hypot(tx, tz) || 1, ox = tz / L * su * dR, oz = -tx / L * su * dR;
+            k.col((c0[0] + e0[0]) / 2 + ox, top + 0.6, (c0[1] + e0[1]) / 2 + oz, 0.1, 1.2, L, { ry: yawOf(tx, tz), name: 'colParapet' });
+          }
+        }
+        // 桩每 3.6 m 落到水下
+        for (let s = 0; s <= total + 0.01; s += total / Math.max(1, Math.round(total / 1.8))) {
+          const Q = at(s), j = Math.round(s / (total / Math.max(1, Math.round(total / 1.8))));
+          for (const su of [-1, 1]) {
+            if (j % 2 === 0 && isWater(Q.x, Q.z)) { const ix = Q.tz * su * (Wd / 2 - 0.35), iz = -Q.tx * su * (Wd / 2 - 0.35); P.cyl(Q.x + ix, (top - TH + WY - 0.4) / 2, Q.z + iz, 0.11, (top - TH) - (WY - 0.4), PILE, 6); }
+          }
+        }
+        return { at, total };
+      };
+      const R = deckRun(sp, J.width || 3.0, false);
+      // 北尖封一道横栏
+      { const Q = R.at(0), ry = yawOf(-Q.tz, Q.tx), Wd = J.width || 3.0;
+        Mt.box(Q.x, top + railH, Q.z, 0.05, 0.05, Wd - 0.1, RAIL, ry, 0, 0, 1, NO);
+        Mt.box(Q.x, top + railH * 0.45, Q.z, 0.03, 0.03, Wd - 0.1, RAIL, ry, 0, 0, 1, NO);
+        k.col(Q.x, top + 0.6, Q.z, 0.1, 1.2, Wd, { ry, name: 'colParapet' }); }
+    }
+  }
+  /** 8A 3号码头：矮石座 + 薄双面牌，立在岸侧入口陆地上，不是整块石塔 */
+  a8aPierPlate(S) {
+    const k = this.kit, A = this.atlas, x = S.x, z = S.z, fx = S.f[0], fz = S.f[1], ry = yawOf(fx, fz);
+    const lines = S.lines || ['晋安湖3号码头', "Jin'an Lake Pier 3"];
+    const w = 2.7, h = 1.08, yPlate = 1.3;
+    k.g('granite').box(x, 0.10, z, 0.46, 0.20, 0.46, hex('#8E887C'), 0, 0, 0, 1, NO);
+    k.g('granite').box(x, 0.42, z, 0.16, 0.5, 0.16, hex('#7E786C'), 0, 0, 0, 1, NO);
+    k.solid.box(x, yPlate, z, w, h, 0.08, hex('#6E675B'), ry, 0, 0, 1, NO);
+    k.col(x, 0.7, z, 0.5, 1.4, 0.5, { ry, name: 'colSign' });
+    const uv = A.draw(w * 0.96, h * 0.88, textPaint(lines, { bg: '#6E675B', fg: '#F2E2B0' }));
+    A.quad(x + fx * 0.05, yPlate, z + fz * 0.05, w * 0.96, h * 0.88, Math.atan2(fx, -fz), uv);
+    A.quad(x - fx * 0.05, yPlate, z - fz * 0.05, w * 0.96, h * 0.88, Math.atan2(-fx, fz), uv);
+  }
+  /** 8A：南岸路灯进细节格子，不加 draw。 */
+  a8aLamps() {
+    const A = FZR.a8a, k = this.kit;
+    if (!A || !A.lamps) return;
+    for (const L of A.lamps) {
+      const [x, z, tx, tz] = L;
+      this.det(x, z, () => {
+        const ry = yawOf(tx, tz);
+        k.metal.box(x, 1.55, z, 0.08, 3.1, 0.08, hex('#4A5560'), 0, 0, 0, 1, NO);
+        k.g('granite').box(x, 0.12, z, 0.28, 0.24, 0.28, hex('#8E887C'), 0, 0, 0, 1, NO);
+        k.solid.box(x + tx * 0.12, 3.05, z + tz * 0.12, 0.28, 0.08, 0.18, hex('#E8D9A8'), ry, 0, 0, 1, NO);
+      });
+    }
+  }
+    /** 石牌（灰石块 + 两面刻字，同 fzAttr.stone）：正面朝 (fx, fz) */
   stoneSign(x, z, fx, fz, w, h, lines, bg = '#7E786C') {
     const k = this.kit, A = this.atlas, ry = yawOf(fx, fz);
     k.g('granite').box(x, h / 2, z, w, h, 0.6, hex(bg), ry, 0, 0, 1, NO); k.col(x, h / 2, z, w, h, 0.6, { ry, name: 'colSign' });
@@ -2005,7 +2270,20 @@ export class FzRiverStreet extends XmStreet {
     if (gn.g6day) { const Z = (FZR.a6b && FZR.a6b.zone) || FZR.a6.zone, on = !this.nightLod && p.x > Z[0] - 40 && p.x < Z[2] + 40 && p.z > Z[1] - 40 && p.z < Z[3] + 40; if (force || gn.g6day.isEnabled(false) !== on) gn.g6day.setEnabled(on); }   // 6A/6B 白天组：只白天 + 人在湖前一带
     if (gn.g7day) { const Z = FZR.a7a.zone, on = !this.nightLod && p.x > Z[0] - 20 && p.x < Z[2] + 20 && p.z > Z[1] - 40 && p.z < Z[3] + 40; if (force || gn.g7day.isEnabled(false) !== on) gn.g7day.setEnabled(on); }   // 7A 白天组：只白天 + 人在洋下河一带
     if (gn.g2day) { const on = !this.nightLod && p.z < FZR.c2.z0 + 80; if (force || gn.g2day.isEnabled(false) !== on) gn.g2day.setEnabled(on); }   // 2C 白天组：只白天 + 人在白马河下段 / 彬德一带
-    if (this.tileCull) this.tileCull.update(this.scene.activeCamera, { px: this.wx(p.x), pz: this.wz(p.z), detR: (NL ? NL.near : NEAR) + CELL * 0.7, detOn: !corrP });
+    if (FZR.a8a && FZR.a8a.clip) {   // 8A 南半湖夜里：贴地假 AO（shade）月光下本就看不出，关掉抵夜灯网格那一 draw；6B 那两张远栏杆也关（入湖口一带每个朝向夜 ≤ 白天）；离开 8A / 白天原样
+      const C = FZR.a8a.clip, off = !!NL && p.x > C[0] && p.x < C[2] && p.z > C[1] && p.z < C[3];
+      if (!this._shadeM) this._shadeM = this.scene.meshes.filter(m => m.name === 'shade' && m.parent && /^fzStreet/.test(m.parent.name));
+      if (!this._a6bM) this._a6bM = (this.kit.meshes || []).filter(m => m.metadata && m.metadata.a6bRail);   // 6B 栏杆两张（常驻激活，离 8A 九百多米，夜里本来就看不见）
+      if (force || this._shadeOff !== off) { this._shadeOff = off; for (const m of this._shadeM) m.isVisible = !off; for (const m of this._a6bM) m.isVisible = !off; }
+    }
+    if (this.tileCull) this.tileCull.update(this.scene.activeCamera, { px: this.wx(p.x), pz: this.wz(p.z), detR: this.nearR(p, NL) + CELL * 0.7, detOn: !corrP });
+  }
+  /** 细节格子裁剪半径：8A 南半湖夜里再收一档（入湖渠口夜灯网格多一 draw，靠远处细节格子提早关抵掉，保持夜 ≤ 白天） */
+  nearR(p, NL) {
+    if (!NL) return NEAR;
+    const C = FZR.a8a && FZR.a8a.clip;
+    if (C && p.x > C[0] && p.x < C[2] && p.z > C[1] && p.z < C[3]) return Math.min(NL.near, (FZR.a8a.nightNear || 64));
+    return NL.near;
   }
   refreshTilesIfTurned() {
     const tc = this.tileCull, cam = this.scene && this.scene.activeCamera; if (!tc || !cam) return;
@@ -2013,7 +2291,7 @@ export class FzRiverStreet extends XmStreet {
     const px = this.wx(p.x), pz = this.wz(p.z);
     if (!tc.shouldRefresh(cam, px, pz)) return;
     const corrP = this.inCorr(p, -9), NL = this.nightLod ? NIGHT.lod : null;
-    tc.update(cam, { px, pz, detR: (NL ? NL.near : NEAR) + CELL * 0.7, detOn: !corrP, force: true });
+    tc.update(cam, { px, pz, detR: this.nearR(p, NL) + CELL * 0.7, detOn: !corrP, force: true });
   }
   tick(dt) {
     // 船按真实时间走（上限 0.25 s/帧，每帧最多挪 0.9 m；人坐在船上跟着走，不会“跳”）；街区其余逻辑仍用 0.1 s 上限
@@ -2033,7 +2311,7 @@ export class FzRiverStreet extends XmStreet {
   /** 落水判定（js/game/water.js 用）：在河道 / 湖面里（不在台阶、浮码头、船上）→ 水面高度 + 上岸点 */
   /** 「回到岸上」能记作安全点的位置：岸地（不含台阶 / 桥面 / 浮码头 / 船） */
   onAnyBoat(x, z) { return !!this.boats && Object.values(this.boats).some(b => b.contains(x, z)); }
-  safeAt(p) { const w = this.toW(p); return isLand(w.x, w.z) && !this.onAnyBoat(w.x, w.z); }
+  safeAt(p) { const w = this.toW(p); return isFlatLand(w.x, w.z) && !this.onAnyBoat(w.x, w.z); }   // 8A 草坡上不记“上次站稳的岸”，救回落在平步道上
   waterAt(p) {
     const w = this.toW(p);
     if (!isWater(w.x, w.z) && !inChamber(w.x, w.z)) return null;

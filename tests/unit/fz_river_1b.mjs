@@ -28,7 +28,19 @@ ok('unnamed bridges have no plate (⑧)', R.BRIDGES.filter(b => !b.name).every(b
 ok('no arch bridge on route B (flat bridges only)', R.BRIDGES.every(b => !['arch', 'hump'].includes(b.kind)));
 ok('bridge ids unique', new Set(R.BRIDGES.map(b => b.id)).size === R.BRIDGES.length);
 ok('every bridge spans water', R.BRIDGES.every(b => R.isWater(b.x, b.z)), R.BRIDGES.filter(b => !R.isWater(b.x, b.z)).map(b => b.id));
-const endsLand = b => [-1, 1].every(sg => R.isLand(b.x + b.n[0] * sg * (b.hw + 2.5), b.z + b.n[1] * sg * (b.hw + 2.5)));
+// 两岸可走：在桥面宽度内、刚过桥面（half）的条带上找岸地。不用轴线上 ±(hw+2.5) 单点——hw 是河道半宽，斜岸（8A 福新东路 fx1）会让这个点仍在水里，而桥面两侧其实已经上了岸。
+const endsLand = b => {
+  const t = b.t, n = b.n, halfW = b.w / 2, v0 = (b.half ?? b.hw) + 0.5;
+  return [-1, 1].every(sg => {
+    for (let extra = 0; extra <= 6; extra += 0.5) {
+      const v = sg * (v0 + extra);
+      for (let u = -halfW; u <= halfW + 1e-9; u += 0.5) {
+        if (R.isLand(b.x + n[0] * v + t[0] * u, b.z + n[1] * v + t[1] * u)) return true;
+      }
+    }
+    return false;
+  });
+};
 ok('both bridge ends on land (walkable both ways)', R.BRIDGES.every(endsLand), R.BRIDGES.filter(b => !endsLand(b)).map(b => b.id));
 ok('flat bridge soffit ≥ water + 2.6 m', R.FLAT_SOFFIT - R.WY >= 2.6 - 1e-9);
 let shoreBad = 0; for (const k in R.RIVERS) { const L = R.RIVERS[k].line; for (let s = 5; s < L.len - 5; s += 10) { const a = L.at(s); if (!R.isWater(a.x, a.z)) continue; const sh = R.shoreFor(a.x, a.z); if (!sh || !R.isLand(sh.x, sh.z) || Math.hypot(sh.x - a.x, sh.z - a.z) > 30) shoreBad++; } }
