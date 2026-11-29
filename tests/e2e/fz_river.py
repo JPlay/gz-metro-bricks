@@ -1295,13 +1295,14 @@ async def run_8a(pg):
     R['perf']['p:inlet'] = await sample4(pg, 'p:inlet')
     # ---- 两处临时合拢：走到跟前，往外走 —— 过不去 ----
     async def cap_test(cp, label):
-        nx, nz = cp['n']; inside = await landnear(pg, cp['x'] + nx * 5, cp['z'] + nz * 5)
+        nx, nz = cp['n']; inside = await landnear(pg, cp['x'] + nx * 2.6, cp['z'] + nz * 2.6)   # 967dbed：合拢前留了 3.5 m 岸地平台
         okw = await go(pg, *inside, f'→ {label} 临时合拢'); ok(f'p:walk to {label} temp cap', okw and await near(pg, *inside, 3.5), (await st(pg))['pos'])
         R['perf'][f'p:cap:{label}'] = await sample4(pg, f'p:cap:{label}')
         s0 = await st(pg); past = [s0['pos'][0] - nx * 12, s0['pos'][2] - nz * 12]
         await legs(pg, [past], False); await asyncio.sleep(0.6); s = await st(pg); Rr = await W(pg, 0, 0)
         along = (s['pos'][0] - Rr[0] - cp['x']) * nx + (s['pos'][2] - Rr[1] - cp['z']) * nz
-        ok(f'p:cannot walk past {label} temp cap', along > -0.2, {'along': along, 'pos': s['pos'], 'cap': cp['name']})
+        wet = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const R = __game.fzMetro.street.kit.root.position, p = __game.player.position; return M.isWater(p.x - R.x, p.z - R.z); })()")
+        ok(f'p:cannot walk past {label} temp cap (and stay on the bank landing, not in the lake)', along > -0.2 and not wet and s['pos'][1] > -2.6, {'along': along, 'pos': s['pos'], 'cap': cp['name'], 'wet': wet})
     caps = {c['name']: c for c in A['caps']}
     await cap_test(caps['west'], 'west')
     for i, (x, z) in enumerate([(960.0, -36.0), (1005.0, -26.0)]):
@@ -1332,7 +1333,13 @@ async def run_8a(pg):
         q = await landnear(pg, pl['x'] + pl['f'][0] * 4, pl['z'] + pl['f'][1] * 4); okw = await go(pg, *q, '→ 晋安湖牌')
         ok('p:walk to the 晋安湖 plate', okw and await near(pg, *q, 3.0), (await st(pg))['pos'])
         ok('p:晋安湖 plate text', pl.get('lines') == ['晋安湖', "Jin'an Lake"], pl)
-        if OUT: await look(pg, *(await W(pg, pl['x'], pl['z'])), 0.08); await shot(pg, 'p_lake_plate')
+        # 小美 93e2f83：主角挡字 → 牌前 5.5 m、偏 1.5 m 的机位，第一人称拍（同 handoff sign_day/night）
+        camp = await landnear(pg, pl['x'] + pl['f'][0] * 5.5 - pl['f'][1] * 1.5, pl['z'] + pl['f'][1] * 5.5 + pl['f'][0] * 1.5)   # = (1001.5, -102.7)
+        okw = await go(pg, *camp, '→ 晋安湖牌机位'); ok('p:walk to the 晋安湖 plate view spot', okw and await near(pg, *camp, 1.5), (await st(pg))['pos'])
+        if OUT:
+            if await pg.evaluate("__game.player.view") != 'first': await pg.evaluate('__game.toggleView()')
+            await look(pg, *(await W(pg, pl['x'], pl['z'])), 0.08); await shot(pg, 'p_lake_plate')
+            await pg.evaluate("if (__game.player.view !== 'third') __game.toggleView()")
     # ---- 故意掉水 → 「回到岸上」 ----
     lc = A['lake']['c']; wx, wz = await W(pg, lc[0], lc[1])
     await pg.evaluate(f"__game.player.spawn({wx}, -2.5, {wz}, 0)"); await asyncio.sleep(1.5)
