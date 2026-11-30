@@ -190,6 +190,7 @@ def kiosk_near(p, code, n, along=18, off=13):
 kiosk_near(wq, 'fzdm', 'C', 16, 14)
 kiosk_near(dm, 'fzdmn', 'C', 16, 14)
 kiosk_near(gmp, 'fzgmg', 'D', 18, 16)
+kiosk_near(gmp, 'fzafz', 'A', -10, 19)   # 鳌峰洲 A（东北口，前横南路东侧往北 ≈ 616 m 到光明港南岸；官网 2024-02 出口表）：亭在前横南路桥南头东边，往东北 ≈ 25 m 到光明港码头
 for b in BR:
   if b['kind'] != 'road': continue
   for sg in (-1, 1):
@@ -1179,6 +1180,15 @@ if A8A:
   a8a.build_south(globals())
 
 def r2(v): return round(v, 2)
+# 鳌峰洲 A：亭背后（南，岸带外沿 z≈-758.5 以外）原来一直空到地平线（光明港 D 亭背后也是）→ 补一栋沿河现代楼（同南岸已有楼：朝河、四面立面）
+#   + 亭两侧各一棵榕树（不挡亭口 +z、不挡亭 → 码头视线）。都追加在 houses / trees 末尾（已建条目原样前缀）。
+_Ka = KIOSK['fzafz']
+for _hx, _hw_, _hd, _hh in [(_Ka['x'] + 2.5, 22.0, 11.5, 18)]:   # 只补鳌峰洲亭背后这一栋（光明港 D 亭那边不动：近看楼侧墙会占满画面）
+  HOUSES.append({'x': round(_hx, 2), 'z': round(-758.5 - 1.2 - _hd / 2, 2), 'w': _hw_, 'd': _hd, 't': [1.0, 0.0], 'f': [0.0, 1.0], 'river': 'gm', 'h': _hh, 'kind': 'mod', 'ry': round(math.pi / 2, 4), 'back': True, 'afz': True})
+for _dx, _dz, _sc in [(-6.8, -2.5, 1.0), (6.8, -3.5, 0.92)]:
+  TREES.append([round(_Ka['x'] + _dx, 2), round(_Ka['z'] + _dz, 2), 0.0, 1.0, _sc, 'gm'])
+# 鳌峰洲 A 亭小广场排在 roads 最后（已建 roads 保持原顺序前缀，同 3B / 4A 追加的规矩；面域早已并进 region）
+ROADS = [r for r in ROADS if r['id'] != 'kfzafz'] + [r for r in ROADS if r['id'] == 'kfzafz']
 DATA = {
   'id': 'e', 'K': K, 'Kgm': K_GM, 'WY': WY,
   'rivers': {k: {'zh': NAME[k][0], 'en': NAME[k][1], 'hw': HW[k], 'band': BAND[k], 'p': [v for x, z in CL[k].coords for v in (r2(x), r2(z))]} for k in CL},
