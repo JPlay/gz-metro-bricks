@@ -27,6 +27,8 @@ def frange(a, b, st):
 def build(g, ctx):
   water, land, region, WALL = ctx['water'], ctx['land'], ctx['region'], ctx['WALL']
   clip = ctx['clip']; CELL = g['CELL']; tri, ccw_up = g['tri'], g['ccw_up']
+  KEEPX = KEEP if ctx.get('keep') is None else unary_union([KEEP, ctx['keep']])   # 8B：桥头 / 1号码头根部也渐变回步道层
+  SKIP = ctx.get('skip')   # 8B：化工河短接头 / 北出水口两岸保持石岸
   # 合拢墙那两条线（立在岸地上）：不画墙面 / 石栏，只留看不见的挡墙（小美 ③）
   ncap = 0
   for C in ctx.get('caps', []):
@@ -46,6 +48,7 @@ def build(g, ctx):
     if not (w[4] == 0 or (inP and w[4] == 6)): continue
     if not clip.contains(m): continue
     if CH.contains(m) or CANAL.contains(m): continue
+    if SKIP is not None and SKIP.contains(m): continue
     if mz < -110: continue
     L = math.hypot(w[2] - w[0], w[3] - w[1]) or 1
     nx, nz = (w[3] - w[1]) / L, -(w[2] - w[0]) / L
@@ -68,14 +71,14 @@ def build(g, ctx):
     p = Point(x, z); f = 1.0
     if Jg is not None: f = min(f, Jg.distance(p) / TAPJ)
     if NL is not None: f = min(f, NL.distance(p) / 4.0)
-    f = min(f, bnd.distance(p) / TAPB, KEEP.distance(p) / 3.0)
+    f = min(f, bnd.distance(p) / TAPB, KEEPX.distance(p) / 3.0)
     return max(0.0, f)
   # 小美 23:20 ①：3号水湾铺砖坡改成一整片单坡平面——不用分环 smoothstep（会起伏、起棱），改成离「圆顺后的水湾岸线」的线性坡：
   # 水面先做 R=7 m 闭运算（填掉岸线小凹口 / 尖角，坡里就不会有脊线），离它 0 → 驳岸顶 -2，线性升到 LR 处回 0。
   PR, LR = 7.0, 5.4
   WSM = water.intersection(PAVEZ.buffer(20)).buffer(PR, quad_segs=16).buffer(-PR, quad_segs=16).buffer(0)
   def taperP(x, z):
-    p = Point(x, z); return max(0.0, min(1.0, bnd.distance(p) / TAPB, KEEP.distance(p) / 3.0))
+    p = Point(x, z); return max(0.0, min(1.0, bnd.distance(p) / TAPB, KEEPX.distance(p) / 3.0))
   def Yold(x, z):
     d = S.distance(Point(x, z))
     if d >= D[-1] - 1e-3: return 0.0

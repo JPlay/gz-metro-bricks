@@ -6,6 +6,8 @@ from __future__ import annotations
 import json, math, os
 from shapely.geometry import LineString, Polygon, Point, box, MultiPolygon
 from shapely.ops import unary_union, substring
+import a8b
+A8B = a8b.ON
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRACE = os.path.join(HERE, 'ja8a', 'ja_lake_trace.json')
@@ -196,6 +198,11 @@ def build_south(g):
   if water_new.geom_type == 'MultiPolygon':
     water_new = unary_union([p for p in water_new.geoms if p.area > 15])
   water_new = water_new.simplify(0.12).buffer(0)
+  # ---- 8B：去掉西角 / 北头合拢，并上北岸 + 西岸水面（a8b.py）----
+  water_new8a = water_new; w8b = None
+  if A8B:
+    water_new, w8b = a8b.merge_water(water_new)
+    print('8B water merged: area', round(water_new.area, 1), 'w8b', round(w8b.area, 1), 'parts', (len(water_new.geoms) if water_new.geom_type == 'MultiPolygon' else 1))
   print('8A water_new area', round(water_new.area, 1), 'type', water_new.geom_type, 'parts', (len(water_new.geoms) if water_new.geom_type=='MultiPolygon' else 1))
 
   # ---- 并上旧水面，打开封口 ----
@@ -208,7 +215,7 @@ def build_south(g):
     chan.buffer(BAND.get('fb', 22.0), cap_style='flat', quad_segs=6),
   ]).buffer(0)
   # 不要把可走范围扩到 8B / 化工河
-  regB = regB.intersection(box(X_WEST - 8.0, Z_SOUTH - 10.0, X_EAST + 20.0, Z_NORTH + 8.0)).buffer(0)
+  regB = regB.intersection(box(X_WEST - 8.0, Z_SOUTH - 10.0, X_EAST + 20.0, Z_NORTH + 8.0) if not A8B else box(a8b.CLIP[0], Z_SOUTH - 10.0, X_EAST + 20.0, a8b.CLIP[3])).buffer(0)
   region = unary_union([region0, regB]).buffer(0)
   if region.geom_type == 'MultiPolygon':
     region = max(region.geoms, key=lambda q: q.area)
@@ -232,7 +239,7 @@ def build_south(g):
   # 牌子旁岸湾 + 码头东侧细槽填回陆地，铺地里不要留下能掉下去的水坑
   # 3号码头：保留影像上栈桥与东岸之间的弯形水湾（不再填成陆地）；栈桥本身架在水面上
   # 入湖口 / 半岛尖 / 分流陆北头：描岸 mask 的锯齿和 1–3 m 的豁口在 3 m 驳岸上很扎眼，局部开闭运算收顺（不动渠宽）
-  _mb = box(934.0, -96.0, 1000.0, -52.0)
+  _mb = box(934.0 if not A8B else a8b.SEAM_X, -96.0, 1000.0, -52.0)   # 8B：西角 x<956 按 8B 描岸，不再开闭运算
   _sm = water.buffer(2.2, join_style=1).buffer(-4.4, join_style=1).buffer(2.2, join_style=1).simplify(0.25).intersection(_mb)
   water = unary_union([water.difference(_mb), _sm]).buffer(0.08, join_style=2).buffer(-0.08, join_style=2)   # 合缝，不留零宽陆条
   if water.geom_type == 'MultiPolygon':
@@ -435,8 +442,9 @@ def build_south(g):
     ])
     print('8A cap', name, cap)
 
-  add_cap_on((X_WEST, Z_SOUTH + 10), (X_WEST, Z_NORTH - 2), 'west')
-  add_cap_on((X_WEST + 4, Z_NORTH), (X_EAST - 4, Z_NORTH), 'north')
+  if not A8B:   # 8B：西 / 北两道临时合拢拆掉，湖面接通
+    add_cap_on((X_WEST, Z_SOUTH + 10), (X_WEST, Z_NORTH - 2), 'west')
+    add_cap_on((X_WEST + 4, Z_NORTH), (X_EAST - 4, Z_NORTH), 'north')
 
   WALL = WALL_keep + W8
   g['WALL'] = WALL
@@ -510,6 +518,13 @@ def build_south(g):
           out.append([round(c[0][0], 2), round(c[0][1], 2), round(c[-1][0], 2), round(c[-1][1], 2), fl] + list(w[5:]))
     return out
   _n0 = len(WALL); WALL[:] = _cut(WALL); g['WALL'] = WALL
+  B8 = None
+  if A8B:   # 8B 桥 + 1号码头：桥下 / 码头根部岸墙留口（flag 1），短接头封口 flag 2（暗洞）
+    _ids8, _keep8, _gaps8 = a8b.bridges(g, water, land, region, rect, WALL, BR, GAPS, ROADS)
+    _p1, _p1gap, _p1keep = a8b.pier1(water, land)
+    _n1 = a8b.cut_walls(WALL, _gaps8 + [_p1gap]); _ns = a8b.seals(WALL)
+    print('8B walls flag1 under decks', _n1, 'flag2 seals', _ns)
+    B8 = {'ids': _ids8, 'keep': unary_union(_keep8 + [_p1keep]), 'pier1': _p1}
   print('8A fx1 gap: walls', _n0, '->', len(WALL), 'flag1 under deck', sum(1 for w in WALL if w[4] == 1 and LineString([(w[0], w[1]), (w[2], w[3])]).within(gapB.buffer(0.1))))
   b['foot'] = rect(bx, bz, t_r[0], t_r[1], -w_fx / 2, w_fx / 2, -half_fx, half_fx)
   # 桥头引道（接到福新东路路面）
@@ -680,7 +695,7 @@ def build_south(g):
         break
 
   # ---- 南岸环湖步道环（沿 8A 水面外缘，合拢墙前停）----
-  ring_src = water_new if water_new.geom_type == 'Polygon' else max(water_new.geoms, key=lambda q: q.area)
+  ring_src = water_new8a if water_new8a.geom_type == 'Polygon' else max(water_new8a.geoms, key=lambda q: q.area)   # 8B：8A 的灯 / 远景楼 / 树带仍按 8A 水面取（南岸不动），8B 另取
   try:
     ringL = ring_src.buffer(LB * 0.52, quad_segs=6).exterior
   except Exception:
@@ -857,7 +872,11 @@ def build_south(g):
   print('8A night reflection rows', len(REFL))
   # ---- 小美 ①：湖岸矮驳岸 + 草带缓坡 ----
   import a8a_bank
-  BK = a8a_bank.build(g, {'water': water, 'land': land, 'region': region, 'WALL': g['WALL'], 'clip': box(X_WEST - 4, Z_SOUTH, X_EAST + 4, Z_NORTH + 12), 'caps': caps})
+  if A8B:   # 8B 灯 / 远景楼：8A 那套落进 8B 的丢掉，按 8B 岸另取（在矮驳岸推灯之前）
+    _L8, _F8 = a8b.extras(water, land, region, lamps, far, LB, HOUSE_BAND)
+    lamps[:] = _L8; far[:] = _F8
+  BK = a8a_bank.build(g, {'water': water, 'land': land, 'region': region, 'WALL': g['WALL'], 'clip': box(X_WEST - 4, Z_SOUTH, X_EAST + 4, Z_NORTH + 12) if not A8B else box(a8b.CLIP[0], Z_SOUTH, X_EAST + 4, a8b.CLIP[3]), 'caps': caps,
+                          'keep': B8['keep'] if B8 else None, 'skip': unary_union(a8b.STUBZ) if B8 else None})
   _Y, _band = BK['Y'], BK['band']
   def _push_out(x, z, fx, fz):
     for t in [i * 0.25 for i in range(0, 48)]:
@@ -901,6 +920,8 @@ def build_south(g):
       fx_, fz_ = cLk.x - p.x, cLk.y - p.y; Lf = math.hypot(fx_, fz_) or 1
       k_ = len(trees8)
       trees8.append([round(p.x, 2), round(p.y, 2), round(fx_ / Lf, 3), round(fz_ / Lf, 3), round(0.78 + (k_ * 7 % 5) * 0.06, 2)])
+  if A8B:
+    trees8[:] = a8b.trees(water, land, trees8, LB, HOUSE_BAND, lamps, _cams)
   print('8A tree belt', len(trees8))
   # 消失落在新水面上的旧树（下标 gone，不删）
   GONE_T = []
@@ -917,7 +938,8 @@ def build_south(g):
     'openedSeal': True,
     'canalHw': round(target_hw, 2),
     'lakeBand': LB,
-    'clip': [X_WEST, Z_SOUTH, X_EAST, Z_NORTH],
+    'clip': [X_WEST, Z_SOUTH, X_EAST, Z_NORTH] if not A8B else a8b.CLIP,
+    'clip8a': [X_WEST, Z_SOUTH, X_EAST, Z_NORTH],
     'caps': caps,
     'capWall': caps[0] if caps else None,
     'far': far,
@@ -953,6 +975,9 @@ def build_south(g):
     'chaxiang8b': '茶香路桥进 8B，有名双幅路桥，规格同福新东路西幅河道桥；8A 不建。',
     'huahe': '化工路顶左化工河出范围，8A 不铺水。',
   }
+  if A8B:
+    A8ADATA['a8b'] = a8b.data(g, water, land, B8)
+    A8ADATA['streakCams'] = A8ADATA['streakCams'] + a8b.streak_cams()
   g['A8ADATA'] = A8ADATA
   g['BR'], g['ROADS'], g['GAPS'] = BR, ROADS, GAPS
   print('8A done. water area', round(water.area, 1), 'new', round(water_new.area, 1),
