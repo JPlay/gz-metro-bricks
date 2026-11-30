@@ -2146,7 +2146,13 @@ export class FzRiverStreet extends XmStreet {
       if (J.sign) this.a8aPierPlate(J.sign);
     }
     if (B.ferris) this.ferris8b(B.ferris);
-    void k;
+    // 化工河短接头 / 北出水口封口：同 3B 凤坂河北头（flag 2 挡墙 + 暗洞），再在挡墙朝水面贴一道暗涵洞口（黑洞 + 石过梁），一看就是河从这里钻进暗涵
+    for (const [x0, z0, x1, z1] of B.seals || []) {
+      const GR = k.g('granite'), L = Math.hypot(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, oz = -0.72;   // 水在封口南侧（-z）
+      const wHole = Math.max(0.9, L - 1.2);
+      k.solid.box(cx, WY + 0.72, cz + oz, wHole, 1.45, 0.04, hex('#141A1C'), 0, 0, 0, 1, NO);
+      GR.box(cx, WY + 1.6, cz + oz - 0.03, wHole + 0.5, 0.32, 0.1, hex('#9A9385'), 0, 0, 0, 1, NO);
+    }
   }
   /** 晋安湖摩天轮（小美 11-30：不按 1:1，约 50 m 高；1 组几何并进 kit.solid，不点灯）。轮面竖直，bearing = 轮面水平方向方位角（北起顺时针，度；+z = 北） */
   ferris8b(F) {
