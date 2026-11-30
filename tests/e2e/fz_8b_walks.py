@@ -72,6 +72,14 @@ async def main():
     allok = allok and good; R['pier1'].append(['past-tip', q, ym, good]); print('PIER1 past tip blocked', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'OK' if good else 'FAIL', flush=True)
     # ---- ③ 短接头 / 出水口：从岸上横穿 → 石栏挡住 ----
     # 化工河短接头（茶香路桥北，x 796–806.6，z -8.6..-3.5）：西岸 → 东岸；北出水口窄渠（x≈1075.5–1077.6，z 77–82.5）：西岸 → 东岸
+    # ---- ②b 半岛岸边（磨圆后）：FB-N 南头 → 亭东 → 西岸边 → 南岸边 → 亭西，全程不下水 ----
+    if not ONLY or 'peninsula' in ONLY:
+      PW = [(846.0, -31.5), (838.0, -33.0), (832.0, -35.5), (834.0, -42.0), (834.0, -53.0), (832.0, -66.0), (822.0, -62.0), (817.0, -56.0), (817.5, -46.0)]
+      for a, b in zip(PW, PW[1:]):
+        r, q, ym = await walk(list(a), list(b), 3)
+        good = bool(r) and math.hypot(q['x'] - b[0], q['z'] - b[1]) < 2.5 and ym['y'] > -0.6 and not ym['btn'] and not q['water']
+        allok = allok and good; R.setdefault('peninsula', []).append([a, b, q, ym, good])
+        print('PEN', a, '->', b, 'end', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'OK' if good else 'FAIL', flush=True)
     STUBS = [('huagong_stub', (790.0, -6.0), (812.0, -6.0), lambda q: q['x'] < 796.0), ('north_outlet', (1071.0, 80.5), (1082.0, 80.5), lambda q: q['x'] < 1074.9)]
     for name, p0, p1, stayed in STUBS:
       r, q, ym = await walk(p0, p1, 3)

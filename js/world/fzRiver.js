@@ -2146,6 +2146,7 @@ export class FzRiverStreet extends XmStreet {
       if (J.sign) this.a8aPierPlate(J.sign);
     }
     if (B.ferris) this.ferris8b(B.ferris);
+    if (B.ting) this.a8bTing(B.ting);
     // 化工河短接头 / 北出水口封口：同 3B 凤坂河北头（flag 2 挡墙 + 暗洞），再在挡墙朝水面贴一道暗涵洞口（黑洞 + 石过梁），一看就是河从这里钻进暗涵
     for (const [x0, z0, x1, z1] of B.seals || []) {
       const GR = k.g('granite'), L = Math.hypot(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, oz = -0.72;   // 水在封口南侧（-z）
@@ -2159,12 +2160,23 @@ export class FzRiverStreet extends XmStreet {
       GR.box(cx, WY + 1.6, cz + oz - 0.03, wHole + 0.5, 0.32, 0.1, hex('#9A9385'), 0, 0, 0, 1, NO);
     }
   }
+  /** 8B 半岛方亭（小美 11-30：影像上半岛有亭）：同 3B 琴亭做法（石台、四根红柱、额枋、深灰攒尖顶），不挂匾 / 不立名牌；并进 granite / solid，不加 draw；柱子有碰撞 */
+  a8bTing(T) {
+    const k = this.kit, P = k.solid, GR = k.g('granite'), fx = T.f[0], fz = T.f[1], rx = fz, rz = -fx, ry = yawOf(fx, fz), RED = hex('#A8322A'), DY = 0.16;
+    const at = (u, v) => [T.x + rx * u + fx * v, T.z + rz * u + fz * v];
+    GR.box(T.x, DY / 2, T.z, 8.4, DY, 8.4, hex('#9C968A'), ry, 0, 0, 1, NO);
+    for (const [u, v] of [[-3, -3], [3, -3], [3, 3], [-3, 3]]) { const [x, z] = at(u, v); P.cyl(x, DY + 1.75, z, 0.4, 3.5, RED, 8); GR.box(x, DY + 0.12, z, 0.7, 0.24, 0.7, hex('#8C8577'), ry, 0, 0, 1, NO); k.colSlab(x - 0.25, x + 0.25, 0, 3.6, z - 0.25, z + 0.25); }
+    for (const [u, v, w, d] of [[0, -3, 6.8, 0.36], [0, 3, 6.8, 0.36], [-3, 0, 0.36, 6.8], [3, 0, 0.36, 6.8]]) { const [x, z] = at(u, v); P.box(x, DY + 3.45, z, w, 0.4, d, RED, ry, 0, 0, 1, NO); }
+    P.box(T.x, DY + 3.75, T.z, 7.4, 0.2, 7.4, hex('#5B5F63'), ry, 0, 0, 1, NO);
+    P.cyl(T.x, DY + 4.85, T.z, 10.6, 2.0, hex('#3E4347'), 4, ry + Math.PI / 4, 0, 0, 0.6); P.cyl(T.x, DY + 6.1, T.z, 0.5, 0.6, hex('#C9A23A'), 6, 0, 0, 0, 0.1);
+  }
   /** 晋安湖摩天轮（小美 11-30：不按 1:1，约 50 m 高；1 组几何并进 kit.solid，不点灯）。轮面竖直，bearing = 轮面水平方向方位角（北起顺时针，度；+z = 北） */
   ferris8b(F) {
     const k = this.kit, P = k.solid, br = F.bearing * Math.PI / 180;
     const ux = Math.sin(br), uz = Math.cos(br), wx = uz, wz = -ux;   // u = 轮面内水平方向；w = 轮轴方向
     const H = F.H || 50, R = (F.D || 44) / 2, hubY = H - R - 1.2, cx = F.x, cz = F.z;
-    const STEEL = hex('#E4E6E8'), STEEL2 = hex('#C9CDD1'), LEG = hex('#D8DADC');
+    // 小美 11-30 二稿：白天浅灰钢架（不刺眼）、吊舱 3 种低饱和色；颜色本身压暗——夜里同一套顶点色在夜光下接近夜空，只剩暗剪影，不发光
+    const STEEL = hex('#959A9F'), STEEL2 = hex('#878C91'), LEG = hex('#8F9499');
     const ryU = yawOf(ux, uz), ryW = yawOf(wx, wz);
     // 轮面 (u, up) 内方向 (du, dy) 的梁：ry 取 u 向，rx 俯仰（rx = -仰角，同 ramp）
     const beam = (x, y, z, du, dy, L, th, col, off) => {
@@ -2182,12 +2194,12 @@ export class FzRiverStreet extends XmStreet {
         beam(cx + ux * Math.cos(th) * m, hubY + Math.sin(th) * m, cz + uz * Math.cos(th) * m, Math.cos(th), Math.sin(th), R, 0.14, STEEL2, off);
       }
     }
-    const CABS = ['#E8C547', '#5FA8D3', '#E07A5F', '#8FC27A', '#F2F2EE', '#C77DBA'].map(hex);
+    const CABS = ['#8C979E', '#9C9384', '#8A9486'].map(hex);   // 灰蓝 / 暖灰 / 灰绿
     for (let i = 0; i < N; i++) {   // 轮缘横撑 + 吊舱
       const th = i / N * 2 * Math.PI, px = Math.cos(th) * R, py = Math.sin(th) * R;
       const x = cx + ux * px, y = hubY + py, z = cz + uz * px;
       P.box(x, y, z, 0.18, 0.18, 2.6, STEEL2, ryW, 0, 0, 1, NO);
-      P.box(x, y - 1.25, z, 1.5, 1.7, 1.5, CABS[i % 6], ryU, 0, 0, 1, NO);
+      P.box(x, y - 1.25, z, 1.5, 1.7, 1.5, CABS[i % 3], ryU, 0, 0, 1, NO);
     }
     P.box(cx, hubY, cz, 1.6, 1.6, 4.4, STEEL2, ryW, 0, 0, 1, NO);   // 轮毂 / 轴
     for (const sw of [-1, 1]) {   // 两侧 A 字支腿：地面两脚 → 轴端

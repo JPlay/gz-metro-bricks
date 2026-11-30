@@ -1444,6 +1444,16 @@ async def run_8b(pg):
     await cross('fbn', 'FB-N 北岸↔岛北', back=True, diag=True)
     if OUT: c = cm['island']; await walkto(c[0], c[1], 'island view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_island')
     R['perf']['p8b:island'] = await sample4(pg, 'p8b:island')
+    # ---- 半岛（小美 11-30 二稿：岛心树 + 亭 + 磨圆岸线）：过 FB-N 上岛 → 亭前 → 西岸边 / 南岸边 → 回北岸 ----
+    T8 = B.get('ting') or {}
+    ok('p8b:peninsula pavilion in data at (825.5, -42)', abs(T8.get('x', 0) - 825.5) < 0.01 and abs(T8.get('z', 0) + 42.0) < 0.01, T8)
+    await cross('fbn', 'FB-N 北岸→半岛', back=False, diag=False)
+    await walkto(834.0, -42.0, 'peninsula: walk to the pavilion front')
+    if OUT: c = cm['peninsula']; await walkto(c[0], c[1], 'peninsula view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_peninsula')
+    R['perf']['p8b:peninsula'] = await sample4(pg, 'p8b:peninsula')
+    await walkto(817.0, -52.0, 'peninsula west shore edge (smoothed, walkable)')
+    await walkto(832.0, -66.0, 'peninsula south shore edge (smoothed, walkable)')
+    await cross('fbn', 'FB-N 半岛→北岸', back=False, diag=False)
     # ---- FB-W：北岸 → 西岸 ----
     await walkto(818.0, -21.5, 'north bank at FB-W')
     await cross('fbw', 'FB-W 西汊斜桥', back=False, diag=True)

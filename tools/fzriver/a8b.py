@@ -27,10 +27,45 @@ FBW = 3.0                 # 步行桥桥面宽（游戏米；影像 1:4 量得 1
 def trace():
   return json.load(open(TRACE))
 
+PEN_SMOOTH = box(808.0, -96.0, 950.0, -16.0)   # 西岛半岛一圈（北汊 / 西汊 / 南汊两岸）：描图锯齿岸线磨圆
+PAVILION = (825.5, -42.0)                       # 小美 11-30：半岛上的亭子（影像位置）
+PEN_CAM = (832.0, -64.0)                        # 半岛机位（南岸边看亭）
+PEN_LAND = Polygon([(812, -26), (870, -26), (870, -40), (905, -40), (905, -68), (870, -68), (860, -78), (812, -78)])   # 半岛陆地大致范围（只用于岛心种树）
+
+def _chaikin(pts, it=3):
+  P = list(pts)
+  closed = P[0] == P[-1]
+  if closed: P = P[:-1]
+  for _ in range(it):
+    Q = []
+    n = len(P)
+    for i in range(n):
+      a, b = P[i], P[(i + 1) % n]
+      Q.append((0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]))
+      Q.append((0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]))
+    P = Q
+  return P + [P[0]]
+
+def _smooth_poly(p):
+  # 先合掉 < 1.2 m 的台阶（simplify），再 Chaikin 三遍：岸线圆顺、不出锯齿；顶点间距 ≥ ~0.6 m
+  p = p.simplify(1.2, preserve_topology=True)
+  ext = _chaikin(list(p.exterior.coords))
+  holes = [_chaikin(list(h.coords)) for h in p.interiors]
+  q = Polygon(ext, holes).buffer(0)
+  return q.simplify(0.25, preserve_topology=True)
+
+def smooth_water(w):
+  # 只磨半岛一圈：PEN_SMOOTH 里换成磨圆后的岸线（边界外原样），交界处用 1.5 m 闭运算合缝
+  ps = list(w.geoms) if w.geom_type == 'MultiPolygon' else [w]
+  sm = unary_union([_smooth_poly(p) for p in ps]).buffer(0)
+  out = unary_union([w.difference(PEN_SMOOTH), sm.intersection(PEN_SMOOTH)]).buffer(0)
+  return out.buffer(0.2, join_style=1).buffer(-0.2, join_style=1)
+
 def water8b():
   D = trace()
   ps = [Polygon(p['outer_game'], p['holes_game']).buffer(0) for p in D['water_8b']]
   w = unary_union(ps).buffer(0)
+  w = smooth_water(w)
   # 化工河：只留茶香路桥北一段矩形短接头（桥北水潭其余部分出范围）
   w = w.difference(box(760.0, -8.6, 808.0, 40.0)).union(STUB_H).buffer(0)
   # 北出水口：截到涵洞封口线
@@ -287,8 +322,24 @@ def trees(water, land, trees8a, LB, HB, lamps, cams):
       if any(math.hypot(p.x - L[0], p.y - L[1]) < 3.5 for L in lamps): continue
       k = len(out)
       out.append([round(p.x, 2), round(p.y, 2), round(fx, 3), round(fz, 3), round(0.78 + (k * 7 % 5) * 0.06, 2)])
-  print('8B trees: 8A kept', len(keep), '/', len(trees8a), 'new', len(out))
-  return keep + out
+  # 半岛（西岛）岛心：同款岸树散种（离水 ≥ 5 m、离亭 ≥ 8 m、离路灯 ≥ 3.5 m），确定性抖动
+  pen = []
+  for j in range(-30, 30):
+    for i in range(-30, 30):
+      x = 838.0 + i * 5.0 + ((i * 7 + j * 3) % 5 - 2) * 0.8; z = -50.0 + j * 5.0 + ((i * 5 + j * 11) % 5 - 2) * 0.9
+      if not (812.0 < x < 905.0 and -80.0 < z < -26.0): continue
+      p = Point(x, z)
+      if not land.contains(p) or water.distance(p) < 4.5: continue
+      if not PEN_LAND.contains(p): continue
+      if math.hypot(x - PAVILION[0], z - PAVILION[1]) < 8.0: continue
+      if math.hypot(x - PEN_CAM[0], z - PEN_CAM[1]) < 9.0 or LineString([PEN_CAM, PAVILION]).distance(p) < 3.5: continue   # 半岛机位前方 / 视线上不种（不挡亭、不出前景树干）
+      if any(math.hypot(x - L[0], z - L[1]) < 3.5 for L in lamps): continue
+      if (i * 13 + j * 7) % 4 == 0: continue   # 留空地，不种成整齐方阵
+      fx, fz, _ = _face(water, p)
+      k = len(pen)
+      pen.append([round(x, 2), round(z, 2), round(fx, 3), round(fz, 3), round(0.8 + (k * 7 % 5) * 0.07, 2)])
+  print('8B trees: 8A kept', len(keep), '/', len(trees8a), 'new', len(out), 'peninsula', len(pen))
+  return keep + out + pen
 
 def _snap_loop(pts, water, land):
   out = []
@@ -315,6 +366,7 @@ def data(g, water, land, B8):
     'bridges': B8['ids'],
     'pier1': B8['pier1'],
     'ferris': ferris(),
+    'ting': {'x': PAVILION[0], 'z': PAVILION[1], 'f': [1.0, 0.0]},   # 半岛方亭（同琴亭做法，不挂匾 / 不立名牌——实名未知）
     'seams': {'x': SEAM_X, 'z': SEAM_Z},
     'seals': [[796.0, POND_SEAL_Z, 806.6, POND_SEAL_Z], [1074.9, CULV_SEAL_Z, 1077.9, CULV_SEAL_Z]],
     'loop': {k: _snap_loop(v['game'], water, land) for k, v in LW.items() if isinstance(v, dict) and 'game' in v},
@@ -330,10 +382,11 @@ CAMS = {
   'cx_seal':  [804.0, -7.2, 799.5, -3.5, 0.5, 1.2, 1],     # 茶香路桥北栏外悬停，朝北看化工河短接头暗涵封口
   'chaxiang': [794.0, -30.0, 801.0, -13.0, 0.06, 1.7, 0],
   'fbs':      [847.5, -87.75, 858.0, -72.0, 0.06, 1.7, 0],
-  'seamw':    [943.0, -27.0, 905.0, -50.0, 0.05, 1.7, 0],
+  'seamw':    [938.0, -26.0, 905.0, -50.0, 0.05, 1.7, 0],
   'north':    [1094.75, 6.75, 1060.0, 40.0, 0.05, 1.7, 0],
   'pier1':    [1027.0, 34.0, 1046.0, 16.0, 0.06, 1.7, 0],
   'culvert':  [1076.4, 73.6, 1076.4, 82.5, 0.33, 0.6, 1],   # FB-NB 北栏外悬停，朝北看出水口暗涵封口
+  'peninsula':    [832.0, -64.0, 825.5, -42.0, 0.04, 1.7, 0],    # FB-N 南头下桥，看半岛岛心：亭 + 树
   'ferris_sign':  [1001.5, -102.7, 1027.0, -12.0, -0.22, 1.7, 0],
   'ferris_pier3': [1107.6, -76.5, 1027.0, -12.0, -0.2, 1.7, 1],
 }
