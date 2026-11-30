@@ -2150,7 +2150,12 @@ export class FzRiverStreet extends XmStreet {
     for (const [x0, z0, x1, z1] of B.seals || []) {
       const GR = k.g('granite'), L = Math.hypot(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, oz = -0.72;   // 水在封口南侧（-z）
       const wHole = Math.max(0.9, L - 1.2);
-      k.solid.box(cx, WY + 0.72, cz + oz, wHole, 1.45, 0.04, hex('#141A1C'), 0, 0, 0, 1, NO);
+      // 宽河口（化工河 ≈10 m）做成多孔箱涵：每孔 ≤ 3 m，孔间 0.6 m 石墩（同一 solid / granite 批，不加 draw）
+      const nC = Math.max(1, Math.round((wHole + 0.6) / 3.2)), cw = (wHole - 0.6 * (nC - 1)) / nC;
+      for (let i = 0; i < nC; i++) {
+        const x = cx - wHole / 2 + cw / 2 + i * (cw + 0.6);
+        k.solid.box(x, WY + 0.72, cz + oz, cw, 1.45, 0.04, hex('#141A1C'), 0, 0, 0, 1, NO);
+      }
       GR.box(cx, WY + 1.6, cz + oz - 0.03, wHole + 0.5, 0.32, 0.1, hex('#9A9385'), 0, 0, 0, 1, NO);
     }
   }
