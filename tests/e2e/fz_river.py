@@ -1435,7 +1435,13 @@ async def hall_sample(pg, label):
     """站厅性能（确定性，同 q_afz / fz_hall_perf.py）：机位钉到 (FO+4, -11)，先全部收车再全部停站开门，四个朝向峰值；采完恢复列车照常运行"""
     await pg.evaluate(f"(() => {{ const p = __game.player.position; p.x = {FO + 4}; p.z = -11; }})()")
     await pg.evaluate(HALL_TRAINS, 'none'); await asyncio.sleep(1.0); await pg.evaluate(HALL_TRAINS, 'docked'); await asyncio.sleep(1.0)
-    R['perf'][label] = await sample4(pg, label)
+    # FZDT=0.05 时 1 s 只走 1/5 的游戏时间：停站开门那几帧还没走完（鳌峰洲 F2 / 罗汉山 F 白天都采到 52–53 meshes）→ 连采到两次一样才算数
+    prev, reps = None, []
+    for _ in range(5):
+        cur = await sample4(pg, label); reps.append((cur['tris'], cur['draws'], cur['meshes']))
+        if prev and (cur['tris'], cur['draws'], cur['meshes']) == (prev['tris'], prev['draws'], prev['meshes']): break
+        prev = cur; await asyncio.sleep(1.5)
+    R['perf'][label] = cur; R.setdefault('hallReps', {})[label] = reps
     R.setdefault('hallTrains', {})[label] = await pg.evaluate("__game.fzMetro.slots.map(s => [s.line, s.step, s.state, s.train.root.isEnabled(), s.train.root.getChildMeshes(false).filter(m => m.isEnabled()).length, +s.train.root.position.x.toFixed(1)])")
     await pg.evaluate(HALL_TRAINS, 'live')
 async def run_lhs(pg):
