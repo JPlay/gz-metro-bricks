@@ -317,7 +317,7 @@ export class FzNight {
     for (const b of BRIDGES) {
       if (b.kind === 'bingde' || b.kind === 'covered') continue;
       const rise = humpRise(b), flatB = !rise && b.kind !== 'sarch', uo = flatB ? b.w / 2 : b.w / 2 - 0.03, t = b.t, nn = b.n;
-      const isYx = !!((FZR.a7b && (FZR.a7b.bridges || []).includes(b.id)) || (FZR.a7c && (FZR.a7c.bridges || []).includes(b.id)));
+      const isYx = !!((FZR.a7b && (FZR.a7b.bridges || []).includes(b.id)) || (FZR.a7c && (FZR.a7c.bridges || []).includes(b.id)) || b.a8b);   // 8B 桥同 7B：栏板暖光短段、倒影细暗断开
       const top = v => flatB ? ((b.deckY || 0) + (b.tall ? (b.barrier || 2.2) * 0.7 : 1.0)) : deckAt(b, v) + 0.84, Pt = (u, v) => [b.x + t[0] * u + nn[0] * v, b.z + t[1] * u + nn[1] * v];
       const seg = flatB ? 1 : 10, v0 = -b.half + 0.25, v1 = b.half - 0.25;
       for (const su of [-1, 1]) {

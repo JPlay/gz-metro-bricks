@@ -44,6 +44,7 @@ E5 = any(x.startswith('j_') for x in STAGES)   # 5 瀛洲河 + 江四水闸（j_
 E6B = any(x.startswith('k_hq_west') for x in STAGES)   # 6B 湖前河西段（k_hq_west，只走路，西段两岸四桥双向圈）
 E7B = any(x.startswith('n_yx') for x in STAGES)   # 7B 洋下河至涧田湖（n_yx_lake：7A 东头接上、环湖双向、东头合拢走不过）
 E7C = any(x.startswith('o_yx') for x in STAGES)   # 7C 洋下河东段（o_yx_east：湖东口接上、两岸、涧山巷+无名桥、命名东头合拢走不过）
+E8B = any(x.startswith('p8b') for x in STAGES)   # 8B 晋安湖北岸 + 西岸（p8b_ja_lake：西 / 北接缝打开、5 座 8B 桥直走 + 对角、1号码头、暗涵封口、掉水，只走路）
 E8A = any(x.startswith('p_ja') for x in STAGES)   # 8A 晋安湖南半湖（p_ja_lake：凤坂河北头接缝打开 → 入湖渠 → 福新东路西幅桥 → 半岛入湖口 → 环湖南半 → 3号码头 → 两处临时合拢走不过，只走路）
 E7A = any(x.startswith('m_yx') for x in STAGES)   # 7A 洋下河西段（m_yx_west，只走路：斗门 C → 命名西头 → 涵洞人行道 → 机场高速桥下）
 E6A = (not E6B) and (not E7A) and any(x.startswith('k_') for x in STAGES)   # 6A 湖前河东段（k_hq_east，只走路，两岸两桥双向圈）
@@ -1250,9 +1251,9 @@ async def run_8a(pg):
     A = await pg.evaluate("""(async () => { const M = await import('/js/data/fz-river.js'); const F = M.FZR, A = F.a8a;
       const br = Object.fromEntries(M.BRIDGES.filter(b => b.a8a || b.name === '前横南路' || /^fb[1-5]$/.test(b.id)).map(b => [b.id, { s: b.s, x: b.x, z: b.z, n: b.n, w: b.w, half: b.half, name: b.name, a8a: b.a8a || 0 }]));
       const lights = __game.scene.lights.filter(l => l.getClassName && /Point|Spot/.test(l.getClassName())).length;
-      return { openedSeal: A && A.openedSeal, bridges: A && A.bridges, caps: A && A.caps, pier3: A && { c: A.pier3.c, spine: A.pier3.spine, sign: A.pier3.sign, entrance: A.pier3.entrance }, plates: A && A.plates, cams: A && A.cams,
+      return { a8b: !!(A && A.a8b), openedSeal: A && A.openedSeal, bridges: A && A.bridges, caps: A && A.caps, pier3: A && { c: A.pier3.c, spine: A.pier3.spine, sign: A.pier3.sign, entrance: A.pier3.entrance }, plates: A && A.plates, cams: A && A.cams,
         lake: A && { c: A.lake.c }, eastCulvert: A && A.eastCulvert, fbLen: M.RIVERS.fb.line.len, hf: F.rivers.fb.hw, br, lights }; })()""")
-    ok('p:8A data (seal opened, only 福新东路 west deck, two temp caps, pier3 sign)', bool(A.get('openedSeal') and A.get('bridges') == ['fx1'] and len(A.get('caps') or []) == 2 and A.get('pier3') and A['pier3'].get('sign')), {k: A.get(k) for k in ('openedSeal', 'bridges', 'eastCulvert')})
+    ok('p:8A data (seal opened, only 福新东路 west deck, two temp caps — or none once 8B opens both seams, pier3 sign)', bool(A.get('openedSeal') and A.get('bridges') == ['fx1'] and len(A.get('caps') or []) == (0 if A.get('a8b') else 2) and A.get('pier3') and A['pier3'].get('sign')), {k: A.get(k) for k in ('openedSeal', 'bridges', 'eastCulvert')})
     ok('p:pier3 sign zh「晋安湖3号码头」en exactly "Jin’an Lake Pier 3" (ASCII apostrophe)', (A['pier3']['sign'] or {}).get('lines') == ['晋安湖3号码头', "Jin'an Lake Pier 3"], A['pier3']['sign'])
     ok('p:no point / spot lights in scene', A['lights'] == 0, A['lights'])
     BR = A['br']; hf = A['hf']
@@ -1304,13 +1305,17 @@ async def run_8a(pg):
         wet = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const R = __game.fzMetro.street.kit.root.position, p = __game.player.position; return M.isWater(p.x - R.x, p.z - R.z); })()")
         ok(f'p:cannot walk past {label} temp cap (and stay on the bank landing, not in the lake)', along > -0.2 and not wet and s['pos'][1] > -2.6, {'along': along, 'pos': s['pos'], 'cap': cp['name'], 'wet': wet})
     caps = {c['name']: c for c in A['caps']}
-    await cap_test(caps['west'], 'west')
+    async def seam_open(x, z, label):   # 8B：原临时合拢拆了，接缝两边接通 —— 走过原合拢线
+        q = await landnear(pg, x, z); okw = await go(pg, *q, f'→ 过原{label}合拢线'); ok(f'p:8B seam open — walk past the old {label} temp cap line', okw and await near(pg, *q, 3.0), (await st(pg))['pos'])
+    if 'west' in caps: await cap_test(caps['west'], 'west')
+    else: await seam_open(915.0, -27.0, 'west')
     for i, (x, z) in enumerate([(960.0, -36.0), (1005.0, -26.0)]):
         q = await landnear(pg, x, z); okw = await go(pg, *q, f'→ 北岸 {i}')
         ok(f'p:walk the lake north-west shore ({i})', okw and await near(pg, *q, 3.0), (await st(pg))['pos'])
     if OUT: await look(pg, *(await W(pg, *A['lake']['c'])), 0.03); await shot(pg, 'p_lake_open')
     R['perf']['p:lake_open'] = await sample4(pg, 'p:lake_open')
-    await cap_test(caps['north'], 'north')
+    if 'north' in caps: await cap_test(caps['north'], 'north')
+    else: await seam_open(1036.0, 2.0, 'north'); await landnear(pg, 1040.0, -20.0)
     # ---- 东岸 → 3号水湾 → 3号码头栈桥走到头 ----
     for i, (x, z) in enumerate([(1105.0, -35.0), (1104.0, -50.0)]):
         q = await landnear(pg, x, z); okw = await go(pg, *q, f'→ 东岸 {i}')
@@ -1354,6 +1359,175 @@ async def run_8a(pg):
     ok('p_fall:lake:inWater → 回到岸上 → on the bank', shown and s_in['pos'][1] < -0.5 and tapped and s2['pos'][1] > -2.2 and where['land'] and where['zone'] == 'street', R['fall8a'])
     # ---- 走回光明港 D 进站 ----
     okk, s_, m = await enter_kiosk(pg, D, 'fzgmg'); ok('p:walk back to fzgmg D kiosk and in', okk, [s_['pos'], m])
+    await restore_check(pg, 'fzgmg')
+
+
+async def run_8b(pg):
+    """8B：光明港 D 口 → 福新东路西幅桥 → 半岛入湖口 → 北岸过西接缝（原西头合拢）→ 北岸往西 → FB-N 上西岛半岛来回 → FB-W 过西汊 →
+    茶香路桥来回（直 + 对角）→ 西岸往南 → FB-S 上长洲来回 → 南汊南岸回 8A 南岸 → 北岸往东过北接缝（原北头合拢）→ 北湾西岸 → 1号码头栈桥走到头 →
+    FB-NB 过北出水口 → 北湾东岸回 8A 东岸 → 掉水回岸 → 走回光明港 D 进站。只走路。"""
+    await pg.evaluate('window.__fzNavRes = 0.45')
+    ex, si = await station_to_exit(pg, 'fzgmg', "x.attr === 'fzriver'", 'fzgmg')
+    ok('fzgmg:8B:net e, walk-only (routes B + D unchanged)', si and si.get('net') == 'e' and set((si.get('boats') or {}).keys()) == {'B', 'D'}, si and {'net': si.get('net'), 'boats': list((si.get('boats') or {}).keys())})
+    D = await mod(pg); await nav(pg); await asyncio.sleep(1)
+    A = await pg.evaluate("""(async () => { const M = await import('/js/data/fz-river.js'); const F = M.FZR, A = F.a8a, B = A && A.a8b;
+      const lights = __game.scene.lights.filter(l => l.getClassName && /Point|Spot/.test(l.getClassName())).length;
+      const seals = (F.wall || []).filter(w => w[4] === 2 && ((Math.abs((w[1] + w[3]) / 2 + 3.5) < 0.3 && w[0] > 790 && w[0] < 810) || (Math.abs((w[1] + w[3]) / 2 - 82.4) < 0.4 && w[0] > 1060 && w[0] < 1090))).length;
+      const stubRails = (F.wall || []).filter(w => w[4] === 0 && (((w[0] + w[2]) / 2 > 794 && (w[0] + w[2]) / 2 < 809 && (w[1] + w[3]) / 2 > -8.5 && (w[1] + w[3]) / 2 < -3.4) || ((w[0] + w[2]) / 2 > 1070 && (w[0] + w[2]) / 2 < 1084 && (w[1] + w[3]) / 2 > 72.5 && (w[1] + w[3]) / 2 < 82.6))).length;
+      return { b: B, caps: A.caps, br8a: A.bridges, fx1: M.BRIDGES.find(q => q.id === 'fx1'), br: Object.fromEntries(M.BRIDGES.filter(q => q.a8b).map(q => [q.id, q])), lights, seals, stubRails, lakeC: A.lake.c, cams8a: A.cams }; })()""")
+    B = A['b'] or {}
+    ok('p8b:data (8B bridges cx1/fbw/fbn/fbs/fbnb, temp caps removed, 8A keeps fx1 only)', B.get('bridges') == ['cx1', 'fbw', 'fbn', 'fbs', 'fbnb'] and A['caps'] == [] and A['br8a'] == ['fx1'], {'b8': B.get('bridges'), 'caps': A['caps'], 'a8': A['br8a']})
+    ok('p8b:pier1 sign zh「晋安湖1号码头」en exactly "Jin\'an Lake Pier 1"', (B.get('pier1') or {}).get('sign', {}).get('lines') == ['晋安湖1号码头', "Jin'an Lake Pier 1"], (B.get('pier1') or {}).get('sign'))
+    ok('p8b:ferris ~50 m, faces south shore, no lights', (B.get('ferris') or {}).get('H') == 50.0 and A['lights'] == 0, [B.get('ferris'), A['lights']])
+    ok('p8b:化工河 stub + north outlet sealed as 暗涵 (flag 2) with stone rails on stub banks', A['seals'] >= 2 and A['stubRails'] >= 4, [A['seals'], A['stubRails']])
+    BR = A['br']
+    R['perf']['p8b:kiosk:fzgmg'] = await sample4(pg, 'p8b:kiosk:fzgmg')
+    async def lw(x, z): return await landnear(pg, x, z)
+    async def walkto(x, z, label, r=3.0):
+        q = await lw(x, z); okw = await go(pg, *q, label); good = okw and await near(pg, *q, r)
+        ok('p8b:' + label, good, (await st(pg))['pos']); return good
+    async def ends(b, e0=2.5):
+        Uw = b['w'] / 2 - (1.0 if b['kind'] == 'road' else 0.75)
+        P = lambda u, v: [b['x'] + b['t'][0] * u + b['n'][0] * v, b['z'] + b['t'][1] * u + b['n'][1] * v]
+        for e in (e0, 2.0, 1.5, 1.0, 0.6):
+            pts = [P(u, sv * (b['half'] + e)) for u in (-Uw, 0, Uw) for sv in (-1, 1)]
+            if await pg.evaluate("(async (pts) => { const M = await import('/js/data/fz-river.js'); return pts.every(([x, z]) => M.isLand(x, z) && !M.isWater(x, z)); })", pts): return P, Uw, b['half'] + e
+        return P, Uw, b['half'] + 0.6
+    async def wet_now():
+        return await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const R = __game.fzMetro.street.kit.root.position, p = __game.player.position; return M.isWater(p.x - R.x, p.z - R.z) || p.y < -2.3; })()")
+    await pg.evaluate("""window.__ymin8 === undefined && (window.__ymin8 = { y: 99 }, __game.scene.onAfterRenderObservable.add(() => { const p = __game.player.position; if (p.y < window.__ymin8.y) window.__ymin8.y = p.y; }))""")
+    async def cross(bid, label, back=True, diag=True, start_side=None):
+        """桥：走到一头 → 沿中线直走到另一头 →（对角线走回）。全程最低点不低于 -2.3（矮驳岸草坡最低 -2.0，掉水会到 -3）"""
+        b = BR[bid]; P, Uw, E = await ends(b)
+        s = await st(pg); Rr = await W(pg, 0, 0); here = [s['pos'][0] - Rr[0], s['pos'][2] - Rr[1]]
+        sv = start_side or (-1 if math.hypot(*(a - c for a, c in zip(P(0, -E), here))) < math.hypot(*(a - c for a, c in zip(P(0, E), here))) else 1)
+        a = await W(pg, *P(0, sv * E)); c = await W(pg, *P(0, -sv * E))
+        okw = await go(pg, *a, f'→ {label} 桥头')
+        await pg.evaluate('window.__ymin8.y = 99')
+        okc = okw and await legs(pg, [await W(pg, *P(0, 0)), c], True)
+        ym = await pg.evaluate('window.__ymin8.y')
+        ok(f'p8b:cross {label} ({bid}) straight on foot, no water', okc and await near(pg, *c, 2.0) and ym > -2.3 and not await wet_now(), [(await st(pg))['pos'], ym])
+        R['perf'][f'p8b:{bid}:deck'] = R['perf'].get(f'p8b:{bid}:deck') or await sample4(pg, f'p8b:{bid}:deck')
+        if diag:
+            d0 = await W(pg, *P(-Uw, -sv * E)); d1 = await W(pg, *P(Uw, sv * E))
+            await legs(pg, [d0], True); await pg.evaluate('window.__ymin8.y = 99')
+            okd = await legs(pg, [d1], True); ym = await pg.evaluate('window.__ymin8.y')
+            ok(f'p8b:cross {label} ({bid}) diagonally back, no water', okd and await near(pg, *d1, 2.0) and ym > -2.3 and not await wet_now(), [(await st(pg))['pos'], ym])
+            if not back:   # 再对角走回去，停在原来要去的那头
+                await pg.evaluate('window.__ymin8.y = 99'); e1 = await W(pg, *P(Uw, -sv * E))
+                oke = await legs(pg, [await W(pg, *P(-Uw, sv * E * 0.0)), e1], True); ym = await pg.evaluate('window.__ymin8.y')
+                ok(f'p8b:cross {label} ({bid}) diagonal again to the far side', oke and await near(pg, *e1, 2.0) and ym > -2.3, [(await st(pg))['pos'], ym])
+        return True
+    # ---- 光明港 D → 凤坂河 → 入湖渠东岸 → 福新东路西幅桥 → 半岛入湖口（同 8A）----
+    g3 = [v for v in D['bridges'] if v.get('name') == '前横南路'][0]
+    e1 = await W(pg, g3['x'] + g3['n'][0] * (g3['half'] + 3), g3['z'] + g3['n'][1] * (g3['half'] + 3)); e2 = await W(pg, g3['x'] - g3['n'][0] * (g3['half'] + 3), g3['z'] - g3['n'][1] * (g3['half'] + 3))
+    fbm = await rpt(pg, 'fb', (await pg.evaluate("(async () => (await import('/js/data/fz-river.js')).RIVERS.fb.line.len)()")) - 10, 0)
+    a_, b_ = (e1, e2) if math.hypot(e1[0] - fbm[0], e1[1] - fbm[1]) > math.hypot(e2[0] - fbm[0], e2[1] - fbm[1]) else (e2, e1)
+    okc = await go(pg, *a_, '光明港 D 口 → 前横南路桥南头') and await legs(pg, [await W(pg, g3['x'], g3['z']), b_], True)
+    ok('p8b:cross 前横南路 to the north bank', okc and await near(pg, *b_, 2.5), (await st(pg))['pos'])
+    for i, (x, z) in enumerate([(1028.0, -214.0), (1007.0, -178.0), (1006.5, -140.0)]):
+        await walkto(x, z, f'inlet canal east bank ({i})')
+    b = A['fx1']
+    def bp(u, v): return [b['x'] + b['t'][0] * u + b['n'][0] * v, b['z'] + b['t'][1] * u + b['n'][1] * v]
+    e1 = await W(pg, *bp(6.5, b['half'] + 2.5)); e2 = await W(pg, *bp(-6.5, -(b['half'] + 2.5)))
+    okc = await go(pg, *e1, '→ 福新东路桥一头') and await legs(pg, [await W(pg, b['x'], b['z']), e2], True)
+    ok('p8b:cross 福新东路 (8A deck) on foot', okc and await near(pg, *e2, 2.5), (await st(pg))['pos'])
+    C = A['cams8a']['inlet']; await walkto(C['x'], C['z'], 'walk to the inlet peninsula')
+    # ---- 北岸过西接缝（原西头临时合拢 x=922）往西 ----
+    await walkto(958.0, -24.0, 'north shore at the west seam x=956')
+    cm = B['cams']
+    if OUT: c = cm['seamw']; await walkto(c[0], c[1], 'seamw view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_seamw')
+    R['perf']['p8b:seamw'] = await sample4(pg, 'p8b:seamw')
+    await walkto(915.0, -27.0, 'walk past the old west temp cap line x=922 along the north channel (seam open)')
+    await walkto(866.0, -17.5, 'north bank of the 西汊 (8B)')
+    # ---- FB-N：北岸 ↔ 西岛半岛 ----
+    await cross('fbn', 'FB-N 北岸↔岛北', back=True, diag=True)
+    if OUT: c = cm['island']; await walkto(c[0], c[1], 'island view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_island')
+    R['perf']['p8b:island'] = await sample4(pg, 'p8b:island')
+    # ---- 半岛（小美 11-30 二稿：岛心树 + 亭 + 磨圆岸线）：过 FB-N 上岛 → 亭前 → 西岸边 / 南岸边 → 回北岸 ----
+    T8 = B.get('ting') or {}
+    ok('p8b:peninsula pavilion in data at (825.5, -42)', abs(T8.get('x', 0) - 825.5) < 0.01 and abs(T8.get('z', 0) + 42.0) < 0.01, T8)
+    await cross('fbn', 'FB-N 北岸→半岛', back=False, diag=False)
+    await walkto(834.0, -42.0, 'peninsula: walk to the pavilion front')
+    if OUT: c = cm['peninsula']; await walkto(c[0], c[1], 'peninsula view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_peninsula')
+    R['perf']['p8b:peninsula'] = await sample4(pg, 'p8b:peninsula')
+    await walkto(817.0, -52.0, 'peninsula west shore edge (smoothed, walkable)')
+    await walkto(832.0, -66.0, 'peninsula south shore edge (smoothed, walkable)')
+    await cross('fbn', 'FB-N 半岛→北岸', back=False, diag=False)
+    # ---- FB-W：北岸 → 西岸 ----
+    await walkto(818.0, -21.5, 'north bank at FB-W')
+    await cross('fbw', 'FB-W 西汊斜桥', back=False, diag=True)
+    # ---- 茶香路桥：西岸 ↔ 东头，来回 ----
+    await cross('cx1', '茶香路桥', back=True, diag=True)
+    if OUT: c = cm['chaxiang']; await walkto(c[0], c[1], 'chaxiang view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_chaxiang')
+    R['perf']['p8b:chaxiang'] = await sample4(pg, 'p8b:chaxiang')
+    # ---- 西岸往南 → 南汊南岸 → FB-S 上长洲来回 ----
+    for i, (x, z) in enumerate([(790.0, -55.0), (805.0, -82.0), (840.0, -91.0)]):
+        await walkto(x, z, f'8B west / south loop ({i})')
+    await cross('fbs', 'FB-S 南汊步行桥', back=True, diag=True)
+    if OUT: c = cm['fbs']; await walkto(c[0], c[1], 'fbs view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_fbs')
+    for i, (x, z) in enumerate([(884.0, -86.0), (914.0, -96.0), (928.0, -92.0)]):
+        await walkto(x, z, f'south channel south bank back to 8A ({i})')
+    # ---- 北岸往东 → 过北接缝（原北头临时合拢 z=-20）→ 北湾西岸 → 1号码头 ----
+    for i, (x, z) in enumerate([(958.0, -24.0), (1000.0, -18.0), (1036.0, -18.0)]):
+        await walkto(x, z, f'north shore east ({i})')
+    await walkto(1034.0, 2.0, 'walk past the old north temp cap line z=-20 into the north bay west shore (seam open)')
+    if OUT:
+        c = cm['pier1']; await walkto(c[0], c[1], 'pier1 view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_pier1')
+    R['perf']['p8b:pier1'] = await sample4(pg, 'p8b:pier1')
+    J = B['pier1']; sp = J['spine']; _dx, _dz = J['root'][0] - sp[0], J['root'][1] - sp[1]; _L = math.hypot(_dx, _dz)
+    tip = await W(pg, sp[0] + _dx / _L * 0.8, sp[1] + _dz / _L * 0.8); root = await W(pg, J['root'][0], J['root'][1])  # 栈桥头横栏内 0.8 m
+    okw = await go(pg, *root, '→ 1号码头入口') and await legs(pg, [tip], True); s = await st(pg)
+    ok('p8b:walk 1号码头 pier to its far end (deck, not water)', okw and await near(pg, *tip, 2.0) and s['pos'][1] > -0.6, s['pos'])
+    R['perf']['p8b:pier1:tip'] = await sample4(pg, 'p8b:pier1:tip')
+    await legs(pg, [root], True)
+    for i, (x, z) in enumerate([(1031.0, 40.0), (1046.0, 63.0), (1062.0, 68.0)]):
+        await walkto(x, z, f'north bay west shore to the outlet ({i})')
+    await cross('fbnb', 'FB-NB 北出水口桥', back=False, diag=True)
+    if OUT:
+        # 站在 FB-NB 桥面中线偏北 1 m（桥面上，不悬空），第一人称看北出水口暗涵口；桥栏在画面下沿之外
+        c = cm['culvert']; BN = A['br']['fbnb']; dq = await W(pg, BN['x'] + BN['t'][0] * 0.9, BN['z'] + BN['t'][1] * 0.9)
+        await legs(pg, [dq], True)
+        if await pg.evaluate("__game.player.view") != 'first': await pg.evaluate('__game.toggleView()')
+        await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_culvert_seal')
+        await pg.evaluate("if (__game.player.view !== 'third') __game.toggleView()")
+        q = await lw(1094.0, 70.0); await pg.evaluate(f"__game.player.spawn({q[0]}, 0.3, {q[1]}, 0)"); await asyncio.sleep(1.0)
+    R['perf']['p8b:north_outlet'] = await sample4(pg, 'p8b:north_outlet')
+    for i, (x, z) in enumerate([(1097.0, 40.0), (1092.0, 5.0), (1104.0, -21.0), (1105.0, -35.0)]):
+        await walkto(x, z, f'north bay east shore back to 8A east shore ({i})')
+    if OUT:
+        c = cm['north']; await walkto(c[0], c[1], 'north view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_north')
+    R['perf']['p8b:north'] = await sample4(pg, 'p8b:north')
+    # ---- 摩天轮：3号码头机位 / 晋安湖牌机位（第一人称）----
+    C = A['cams8a']['pier3']; await walkto(C['x'], C['z'], 'pier 3 view spot')
+    # 走上 3号码头栈桥到北头（灯柱都在身后），第一人称看摩天轮
+    p3 = [(1101.7, -70.9), (1098.9, -72.4), (1095.66, -70.72), (1092.32, -67.01), (1090.77, -61.94), (1091.07, -56.84)]; okp = await legs(pg, [await W(pg, x, z) for x, z in p3], True); ok('p8b:walk out to the pier 3 north end', okp, (await st(pg))['pos'])
+    if OUT:
+        if await pg.evaluate("__game.player.view") != 'first': await pg.evaluate('__game.toggleView()')
+        await look(pg, *(await W(pg, B['ferris']['x'], B['ferris']['z'])), -0.2); await shot(pg, 'p8b_ferris_from_pier3')
+        await pg.evaluate("if (__game.player.view !== 'third') __game.toggleView()")
+    for i, (x, z) in enumerate([(1080.0, -97.0), (1045.0, -90.0)]):
+        await walkto(x, z, f'south shore ({i})')
+    await walkto(1001.5, -102.7, 'walk to the 晋安湖 plate view spot', 1.5)
+    if OUT:
+        if await pg.evaluate("__game.player.view") != 'first': await pg.evaluate('__game.toggleView()')
+        await look(pg, *(await W(pg, B['ferris']['x'], B['ferris']['z'])), -0.22); await shot(pg, 'p8b_ferris_from_sign')
+        await pg.evaluate("if (__game.player.view !== 'third') __game.toggleView()")
+    R['perf']['p8b:sign'] = await sample4(pg, 'p8b:sign')
+    # ---- 掉水：8B 西汊 → 「回到岸上」 ----
+    wx, wz = await W(pg, 807.0, -55.0)
+    await pg.evaluate(f"__game.player.spawn({wx}, -2.5, {wz}, 0)"); await asyncio.sleep(1.5)
+    shown = await wait(pg, "(() => { const b = document.getElementById('bShore'); return !!b && !b.hidden; })()", 10); s_in = await st(pg)
+    tapped = False
+    if shown:
+        try: await pg.locator('#bShore').tap(timeout=15000); tapped = True
+        except Exception as e: log('shore tap', str(e)[:200])
+    await asyncio.sleep(1.0); s2 = await st(pg)
+    where = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const R = __game.fzMetro.street.kit.root.position, p = __game.player.position, x = p.x - R.x, z = p.z - R.z; return { land: M.isLand(x, z), water: M.isWater(x, z), zone: __game.fzMetro.street ? 'street' : 'station' }; })()")
+    R['fall8b'] = {'inWater': s_in['pos'], 'after': s2['pos'], 'shown': shown, 'tapped': tapped, 'where': where}
+    ok('p8b_fall:west channel:inWater → 回到岸上 → on the bank', shown and s_in['pos'][1] < -0.5 and tapped and s2['pos'][1] > -2.2 and where['land'] and where['zone'] == 'street', R['fall8b'])
+    # ---- 走回光明港 D 进站 ----
+    okk, s_, m = await enter_kiosk(pg, D, 'fzgmg'); ok('p8b:walk back to fzgmg D kiosk and in', okk, [s_['pos'], m])
     await restore_check(pg, 'fzgmg')
 
 
@@ -2043,8 +2217,8 @@ async def main():
     if HALF: await _vp(pg, HALF_VP); log('viewport: walking / riding at', HALF_VP, '; shots + perf at', FULL_VP)
     await pg.evaluate("""(() => { const g=__game; g.east.ensure(); g.east.side='fz'; g.east.cur={st:g.station, loc:'fzmetro', area:'metro'}; g.station.kit.root.setEnabled(false); g.fzMetro.enterFromRailway(g.player); })()""")
     await asyncio.sleep(1.5)
-    if E1B or E2B or E2C or E2D or E3A or E3B or E4A or E5 or E6A or E6B or E7A or E7B or E7C or E8A:
-        await (run_8a(pg) if E8A else run_7c(pg) if E7C else run_7b(pg) if E7B else run_7a(pg) if E7A else run_6b(pg) if E6B else run_6a(pg) if E6A else run_5(pg) if E5 else run_4a(pg) if E4A else run_3b(pg) if E3B else run_3a(pg) if E3A else run_2d(pg) if E2D else run_2c(pg) if E2C else run_2b(pg) if E2B else run_1b(pg))
+    if E1B or E2B or E2C or E2D or E3A or E3B or E4A or E5 or E6A or E6B or E7A or E7B or E7C or E8A or E8B:
+        await (run_8b(pg) if E8B else run_8a(pg) if E8A else run_7c(pg) if E7C else run_7b(pg) if E7B else run_7a(pg) if E7A else run_6b(pg) if E6B else run_6a(pg) if E6A else run_5(pg) if E5 else run_4a(pg) if E4A else run_3b(pg) if E3B else run_3a(pg) if E3A else run_2d(pg) if E2D else run_2c(pg) if E2C else run_2b(pg) if E2B else run_1b(pg))
         R['perfWorst'] = {'tris': max(R['perf'].items(), key=lambda kv: kv[1]['tris']) if R['perf'] else None, 'draws': max(R['perf'].items(), key=lambda kv: kv[1]['draws']) if R['perf'] else None}
         ok('perf:budget', all(v['draws'] <= BUDGET['draws'] and v['tris'] <= BUDGET['tris'] for v in R['perf'].values()), R['perf'])
         R['errors'] = [l for l in errs(logs) if l[0] in ('error', 'pageerror')]; ok('noPageErrors', not R['errors'], R['errors'][:5])
