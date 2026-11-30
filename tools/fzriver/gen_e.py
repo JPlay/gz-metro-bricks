@@ -190,6 +190,7 @@ def kiosk_near(p, code, n, along=18, off=13):
 kiosk_near(wq, 'fzdm', 'C', 16, 14)
 kiosk_near(dm, 'fzdmn', 'C', 16, 14)
 kiosk_near(gmp, 'fzgmg', 'D', 18, 16)
+kiosk_near(gmp, 'fzafz', 'A', -10, 19)   # 鳌峰洲 A（东北口，前横南路东侧往北 ≈ 616 m 到光明港南岸；官网 2024-02 出口表）：亭在前横南路桥南头东边，往东北 ≈ 25 m 到光明港码头
 for b in BR:
   if b['kind'] != 'road': continue
   for sg in (-1, 1):
@@ -1179,6 +1180,8 @@ if A8A:
   a8a.build_south(globals())
 
 def r2(v): return round(v, 2)
+# 鳌峰洲 A 亭小广场排在 roads 最后（已建 roads 保持原顺序前缀，同 3B / 4A 追加的规矩；面域早已并进 region）
+ROADS = [r for r in ROADS if r['id'] != 'kfzafz'] + [r for r in ROADS if r['id'] == 'kfzafz']
 DATA = {
   'id': 'e', 'K': K, 'Kgm': K_GM, 'WY': WY,
   'rivers': {k: {'zh': NAME[k][0], 'en': NAME[k][1], 'hw': HW[k], 'band': BAND[k], 'p': [v for x, z in CL[k].coords for v in (r2(x), r2(z))]} for k in CL},

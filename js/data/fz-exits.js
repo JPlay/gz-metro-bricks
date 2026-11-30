@@ -57,6 +57,11 @@ Object.assign(FZ_EXITS, {
   fzdm: { n: 'C', x: 10, line: 1, road: '', to: ['晋安河', '温泉公园码头'], toEn: ['Jin\'an River', 'Wenquan Park Pier'], attr: 'fzriver', verified: false },
   fzdmn: { n: 'C', x: 10, line: 4, road: '', to: ['晋安河', '东门停靠点（内河游船）'], toEn: ['Jin\'an River', 'Dongmen Boat Stop'], attr: 'fzriver', verified: false },
   fzgmg: { n: 'D', x: 10, line: 4, road: '', to: ['光明港', '光明港码头'], toEn: ['Guangminggang River', 'Guangminggang Pier'], attr: 'fzriver', verified: false },
+  // 鳌峰洲（4 号线）：出口表来自百度百科「鳌峰洲站」引福州地铁官网 2024-02（A 阳光凡尔赛宫、鳌光小区、水晶花园 / B 亚峰中心小学、富闽·恒升中心、育智学校 /
+  //   C1 金融街万达广场、富闽·恒升中心 / D 锦江新村、榕金国际、海润滨江花园），方位按中文维基站页（东北 / 西北 / 西南 / 东南）。车站在鳌江路与鳌峰路路口北侧、南北走向；
+  //   光明港在车站正北约 616 m（OSM 站点 11125049501 → 光明港中线）。A（东北口）在前横南路东侧，往北走到光明港南岸、前横南路桥东的光明港码头。
+  //   官网没写哪个口通光明港：A 是按方位选的（verified:false），游戏里亭到码头约 25 m（真实约 650 m，按 1:5 再封顶，同斗门 C / 光明港 D）。
+  fzafz: { n: 'A', x: 10, line: 4, road: '前横南路', to: ['光明港', '光明港码头'], toEn: ['Guangminggang River', 'Guangminggang Pier'], attr: 'fzriver', verified: false },
 });
 // 福州火车南站（fzfzn）不在这里：它的站厅就是国铁出站层，出口通道 A / B / F / D2 在 FzsStation 里（FZS_EXITS），不走街区
 
@@ -74,6 +79,7 @@ export const FZ_EXIT_TABLE = {
   fzdm: [['C', '晋安河、温泉公园码头（内河游船）']],
   fzdmn: [['C', '晋安河、东门停靠点（内河游船）']],
   fzgmg: [['D', '光明港、光明港码头（内河游船）']],
+  fzafz: [['A', '鳌光小区、光明港码头（内河游船）'], ['B', '亚峰中心小学、富闽·恒升中心'], ['C1', '金融街万达广场'], ['D', '锦江新村、海润滨江花园']],
   fzst: [['A', '上藤路万春巷路口东侧'], ['B', '烟台山（约600米）'], ['C', '六一南路、汇达广场']],
   fzgs: [['A', '鼓山风景区（福马路东侧）'], ['B', '鼓山路口、鼓山公交总站'], ['C', '福马路东侧、省革命历史纪念馆'], ['D', '福马路东侧、廨院公交总站']],
   fzdl: [['A', '海峡奥体中心'], ['B', '海峡奥体中心'], ['C', '海峡奥体中心']],
