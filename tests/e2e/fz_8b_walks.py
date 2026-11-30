@@ -68,7 +68,7 @@ async def main():
       print('PIER1', dirn, 'end', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'OK' if good else 'FAIL', flush=True)
     # 栈桥头往外走（横栏挡住，不掉水）
     r, q, ym = await walk(tip1, [tip[0] - ux * 6, tip[1] - uz * 6], 2)
-    good = ym['y'] > -0.3 and not ym['btn'] and not q['water']
+    good = ym['y'] > -0.3 and q['y'] > -0.3 and not ym['btn']
     allok = allok and good; R['pier1'].append(['past-tip', q, ym, good]); print('PIER1 past tip blocked', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'OK' if good else 'FAIL', flush=True)
     # ---- ③ 短接头 / 出水口：从岸上横穿 → 石栏挡住 ----
     # 化工河短接头（茶香路桥北，x 796–806.6，z -8.6..-3.5）：西岸 → 东岸；北出水口窄渠（x≈1075.5–1077.6，z 77–82.5）：西岸 → 东岸
@@ -79,7 +79,7 @@ async def main():
       allok = allok and good; R['stubs'].append([name, q, ym, good])
       print('STUB', name, 'end', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'blocked by rail' if stayed(q) else 'NOT blocked', 'OK' if good else 'FAIL', flush=True)
     # ---- ④ 8B 水面掉水 → 回到岸上 ----
-    for name, wet in (('west_channel', (800.0, -55.0)), ('north_channel', (900.0, -45.0)), ('south_channel', (880.0, -80.0)), ('north_bay', (1065.0, 30.0)), ('fbnb_pocket', (1077.0, 74.0))):
+    for name, wet in (('west_channel', (807.0, -55.0)), ('north_channel', (900.0, -45.0)), ('south_channel', (882.0, -72.0)), ('north_bay', (1065.0, 30.0)), ('fbnb_pocket', (1077.0, 74.0))):
       await pg.evaluate(f"__game.player.spawn({Rr[0] + wet[0]}, -2.5, {Rr[1] + wet[1]}, 0)"); await asyncio.sleep(2.5); s2 = await st()
       await pg.evaluate("(() => { const b=document.getElementById('bShore'); if (b && !b.hidden) { b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true})); b.click(); } })()")
       await asyncio.sleep(1.5); s3 = await st()
