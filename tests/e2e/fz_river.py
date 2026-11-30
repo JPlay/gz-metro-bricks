@@ -1465,7 +1465,8 @@ async def run_8b(pg):
     if OUT:
         c = cm['pier1']; await walkto(c[0], c[1], 'pier1 view spot'); await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_pier1')
     R['perf']['p8b:pier1'] = await sample4(pg, 'p8b:pier1')
-    J = B['pier1']; sp = J['spine']; tip = await W(pg, sp[0], sp[1]); root = await W(pg, J['root'][0], J['root'][1])
+    J = B['pier1']; sp = J['spine']; _dx, _dz = J['root'][0] - sp[0], J['root'][1] - sp[1]; _L = math.hypot(_dx, _dz)
+    tip = await W(pg, sp[0] + _dx / _L * 0.8, sp[1] + _dz / _L * 0.8); root = await W(pg, J['root'][0], J['root'][1])  # 栈桥头横栏内 0.8 m
     okw = await go(pg, *root, '→ 1号码头入口') and await legs(pg, [tip], True); s = await st(pg)
     ok('p8b:walk 1号码头 pier to its far end (deck, not water)', okw and await near(pg, *tip, 2.0) and s['pos'][1] > -0.6, s['pos'])
     R['perf']['p8b:pier1:tip'] = await sample4(pg, 'p8b:pier1:tip')
@@ -1474,8 +1475,12 @@ async def run_8b(pg):
         await walkto(x, z, f'north bay west shore to the outlet ({i})')
     await cross('fbnb', 'FB-NB 北出水口桥', back=False, diag=True)
     if OUT:
-        c = cm['culvert']; await pg.evaluate(f"(() => {{ const R=__game.fzMetro.street.kit.root.position, pl=__game.player; pl.position.x=R.x+({c[0]}); pl.position.y=1.7; pl.position.z=R.z+({c[1]}); pl.vy=0; }})()"); await asyncio.sleep(0.4)
+        # 站在 FB-NB 桥面中线偏北 1 m（桥面上，不悬空），第一人称看北出水口暗涵口；桥栏在画面下沿之外
+        c = cm['culvert']; BN = A['br']['fbnb']; dq = await W(pg, BN['x'] + BN['t'][0] * 0.9, BN['z'] + BN['t'][1] * 0.9)
+        await legs(pg, [dq], True)
+        if await pg.evaluate("__game.player.view") != 'first': await pg.evaluate('__game.toggleView()')
         await look(pg, *(await W(pg, c[2], c[3])), c[4]); await shot(pg, 'p8b_culvert_seal')
+        await pg.evaluate("if (__game.player.view !== 'third') __game.toggleView()")
         q = await lw(1094.0, 70.0); await pg.evaluate(f"__game.player.spawn({q[0]}, 0.3, {q[1]}, 0)"); await asyncio.sleep(1.0)
     R['perf']['p8b:north_outlet'] = await sample4(pg, 'p8b:north_outlet')
     for i, (x, z) in enumerate([(1097.0, 40.0), (1092.0, 5.0), (1104.0, -21.0), (1105.0, -35.0)]):
@@ -1485,9 +1490,12 @@ async def run_8b(pg):
     R['perf']['p8b:north'] = await sample4(pg, 'p8b:north')
     # ---- 摩天轮：3号码头机位 / 晋安湖牌机位（第一人称）----
     C = A['cams8a']['pier3']; await walkto(C['x'], C['z'], 'pier 3 view spot')
+    # 走上 3号码头栈桥到北头（灯柱都在身后），第一人称看摩天轮
+    p3 = [(1101.7, -70.9), (1098.9, -72.4), (1095.66, -70.72), (1092.32, -67.01), (1090.77, -61.94), (1091.07, -56.84)]; okp = await legs(pg, [await W(pg, x, z) for x, z in p3], True); ok('p8b:walk out to the pier 3 north end', okp, (await st(pg))['pos'])
     if OUT:
         if await pg.evaluate("__game.player.view") != 'first': await pg.evaluate('__game.toggleView()')
         await look(pg, *(await W(pg, B['ferris']['x'], B['ferris']['z'])), -0.2); await shot(pg, 'p8b_ferris_from_pier3')
+        await pg.evaluate("if (__game.player.view !== 'third') __game.toggleView()")
     for i, (x, z) in enumerate([(1080.0, -97.0), (1045.0, -90.0)]):
         await walkto(x, z, f'south shore ({i})')
     await walkto(1001.5, -102.7, 'walk to the 晋安湖 plate view spot', 1.5)
