@@ -1363,6 +1363,13 @@ async def run_8a(pg):
     await restore_check(pg, 'fzgmg')
 
 
+HALL_TRAINS = """(mode => { const m = __game.fzMetro;
+  if (mode === 'live') { delete m.update; m.__frozen = false; return true; }
+  if (!m.__frozen) { m.update = function () {}; m.__frozen = true; }
+  if (mode === 'none') { for (const s of m.slots) { m.doors(s, 0); s.train.setVisible(false); s.state = 'away'; s.t = 1e9; } return m.slots.length; }
+  for (const s of m.slots) { const tr = s.train, nx = m.S.next(s.line, m.code, s.step); tr.setLine(s.line, m.net); tr.setMap(s.line, m.code, s.step, nx); tr.setDoors(1, 0); tr.setDoors(-1, 0);
+    tr.setVisible(true); m.setX(s, 0); m.doors(s, 1); s.state = 'dwell'; s.t = 1e9; }
+  return m.slots.length; })"""
 async def run_afz(pg):
     """鳌峰洲 A（东北口）：4 号线站台 → 楼梯 → 站厅（出口牌 + 出入口信息牌）→ A 出口通道 → 光明港南岸出口亭（前横南路桥南头东边）
     → 光明港码头（B/D 牌）→ 前横南路桥头看一眼 → 走回 A 亭进站 → 站厅看牌 → 再从 A 口出来 → 再走回去进站。只走路。"""
@@ -1372,20 +1379,24 @@ async def run_afz(pg):
     ok('fzafz:A:net e, walk-only (routes B + D unchanged)', si and si.get('net') == 'e' and set((si.get('boats') or {}).keys()) == {'B', 'D'}, si and {'net': si.get('net'), 'boats': list((si.get('boats') or {}).keys())})
     T = await pg.evaluate("(async () => { const E = await import('/js/data/fz-exits.js'); return E.FZ_EXIT_TABLE.fzafz; })()")
     ok('fzafz:exit table A / B / C1 / D (A highlights 光明港码头)', [r[0] for r in (T or [])] == ['A', 'B', 'C1', 'D'] and '光明港码头' in T[0][1], T)
-    if OUT:
-        await pg.evaluate('__game.player.pitch = 0.06'); await asyncio.sleep(0.8); await shot(pg, 'q_afz_exit_A_out')
     await pg.evaluate("""window.__odo === undefined && (window.__odo = { d: 0, last: null }, __game.scene.onAfterRenderObservable.add(() => { const p = __game.player.position, o = window.__odo; if (o.last) { const d = Math.hypot(p.x - o.last[0], p.z - o.last[1]); if (d < 2.5) o.d += d; } o.last = [p.x, p.z]; }))""")
     D = await mod(pg); await nav(pg); await asyncio.sleep(1)
     K = D['kiosks']['fzafz']; G = [p for p in D['piers'] if p['id'] == 'gmg'][0]; B3 = [b for b in D['bridges'] if b['id'] == 'gm3'][0]
     KG = D['kiosks']['fzgmg']
     ok('fzafz:kiosk south bank, east of 前横南路 (gm3) south stub, west of 光明港 D kiosk', K['pier'] == 'gmg' and K['z'] < G['z'] - 10 and B3['x'] + 15 < K['x'] < KG['x'] - 15, {'K': K, 'gm3': [B3['x'], B3['z']], 'fzgmg': KG})
     R['perf']['q:kiosk:fzafz'] = await sample4(pg, 'q:kiosk:fzafz')
+    # 小美 12/1：A 口出来那张再往外走 2 m（亭子橙色檐口不压在画面顶上）—— 只改测试机位
+    s0 = await st(pg); await legs(pg, [[s0['pos'][0], s0['pos'][2] + 2.0]], False)
+    if OUT:
+        await pg.evaluate('__game.player.yaw = 0; __game.player.pitch = 0.06'); await asyncio.sleep(0.8); await shot(pg, 'q_afz_exit_A_out')
     await pg.evaluate('window.__odo.d = 0')
     land = await landpt(pg, G); okw = await go(pg, *land, '鳌峰洲 A → 光明港码头'); odo = await pg.evaluate('window.__odo.d')
     R['afzWalk'] = round(odo, 1)
     ok('fzafz:walk A kiosk → 光明港码头 (≤ 120 m)', okw and await near(pg, *land, 1.5) and odo <= 120, {'odo': round(odo, 1), 'pos': (await st(pg))['pos']})
     if OUT:
         await look(pg, *(await W(pg, *G['sign'])), 0.1); await shot(pg, 'q_afz_pier_sign_gmg')
+        # 小美 12/1：码头看亭子 → 往东侧挪开（码头牌不在前景）—— 只改测试机位
+        await legs(pg, [await W(pg, K['x'] + 5, K['z'] + 12)], False)
         await look(pg, *(await W(pg, K['x'], K['z'] - 2)), 0.06); await shot(pg, 'q_afz_kiosk_from_pier')
     R['perf']['q:gmgSign'] = await sample4(pg, 'q:gmgSign')
     # 前横南路桥南头（桥面西半幅人行道）：回头看 A 亭 + 码头
@@ -1403,7 +1414,13 @@ async def run_afz(pg):
     if OUT:
         s = await st(pg); await pg.evaluate(f"__game.player.yaw = Math.atan2({FO - 4} - {s['pos'][0]}, -17.9 - {s['pos'][2]}); __game.player.pitch = -0.02"); await asyncio.sleep(0.8); await shot(pg, 'q_afz_concourse_exit_table')
         await pg.evaluate(f"__game.player.yaw = Math.atan2({FO + 10} - {s['pos'][0]}, -18.5 - {s['pos'][2]}); __game.player.pitch = -0.05"); await asyncio.sleep(0.8); await shot(pg, 'q_afz_concourse_exit_A_sign')
+    # 站厅采样确定性（小美 12/1：夜不得高于昼）：列车状态以前随进站时刻 + Math.random 变（同一机位 18.7k–46.8k）→ 采样时冻结为「所有站台侧都停着车、开门」，采完恢复照常运行。只改测试
+    # 同 tests/e2e/fz_hall_perf.py：机位钉到 (FO+4, -11)，先全部收车再全部停站（从任意实况直接冻结时 F2 白天少了 17 个网格，先收车再停站 8 组都一样）
+    await pg.evaluate(f"(() => {{ const p = __game.player.position; p.x = {FO + 4}; p.z = -11; }})()")
+    await pg.evaluate(HALL_TRAINS, 'none'); await asyncio.sleep(1.0); await pg.evaluate(HALL_TRAINS, 'docked'); await asyncio.sleep(1.0)
     R['perf']['q:concourse'] = await sample4(pg, 'q:concourse')
+    R['hallTrains'] = await pg.evaluate("__game.fzMetro.slots.map(s => [s.line, s.step, s.state, s.train.root.isEnabled(), s.train.root.getChildMeshes(false).filter(m => m.isEnabled()).length, +s.train.root.position.x.toFixed(1)])")
+    await pg.evaluate(HALL_TRAINS, 'live')
     # 再从 A 口出来
     await auto(pg, [[FO + 10, -16]], False); await auto(pg, [[FO + 10, -30], [FO + 10, -36]], False)
     await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, 'fzafz:A:backOut')
