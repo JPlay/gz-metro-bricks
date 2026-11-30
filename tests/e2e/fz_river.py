@@ -46,6 +46,7 @@ E7B = any(x.startswith('n_yx') for x in STAGES)   # 7B 洋下河至涧田湖（n
 E7C = any(x.startswith('o_yx') for x in STAGES)   # 7C 洋下河东段（o_yx_east：湖东口接上、两岸、涧山巷+无名桥、命名东头合拢走不过）
 E8B = any(x.startswith('p8b') for x in STAGES)   # 8B 晋安湖北岸 + 西岸（p8b_ja_lake：西 / 北接缝打开、5 座 8B 桥直走 + 对角、1号码头、暗涵封口、掉水，只走路）
 EAFZ = any(x.startswith('q_afz') for x in STAGES)
+EQY = any(x.startswith('q_qy') for x in STAGES)   # 前屿 B 出口（q_qy：站台 → 站厅 → B 口 → 凤坂河东岸福马路桥北头出口亭 → 过福马路桥 → 西岸往南到前屿西路桥 → 过桥回东岸 → 走回 B 亭进站 → 再出来，只走路）
 ELHS = any(x.startswith('q_lhs') for x in STAGES)   # 罗汉山 B 出口（q_lhs：站台 → 站厅 → B 口 → 琴亭湖东头出口亭 → 琴亭 → 琴亭湖牌 → 走回 B 亭进站 → 再出来，只走路）   # 鳌峰洲 A 出口（q_afz：站台 → 站厅 → A 口 → 光明港南岸出口亭 → 光明港码头 → 走回 A 亭进站 → 再出来，只走路）
 E8A = any(x.startswith('p_ja') for x in STAGES)   # 8A 晋安湖南半湖（p_ja_lake：凤坂河北头接缝打开 → 入湖渠 → 福新东路西幅桥 → 半岛入湖口 → 环湖南半 → 3号码头 → 两处临时合拢走不过，只走路）
 E7A = any(x.startswith('m_yx') for x in STAGES)   # 7A 洋下河西段（m_yx_west，只走路：斗门 C → 命名西头 → 涵洞人行道 → 机场高速桥下）
@@ -1444,6 +1445,72 @@ async def hall_sample(pg, label):
     R['perf'][label] = cur; R.setdefault('hallReps', {})[label] = reps
     R.setdefault('hallTrains', {})[label] = await pg.evaluate("__game.fzMetro.slots.map(s => [s.line, s.step, s.state, s.train.root.isEnabled(), s.train.root.getChildMeshes(false).filter(m => m.isEnabled()).length, +s.train.root.position.x.toFixed(1)])")
     await pg.evaluate(HALL_TRAINS, 'live')
+async def run_qy(pg):
+    """前屿 B（西北角，福马路与前横路路口西北侧）：站台 → 楼梯 → 站厅（出入口信息牌 A / B / D / F + B 出口牌）→ B 出口通道 →
+    凤坂河东岸、福马路桥北头出口亭 → 过福马路桥到西岸 → 西岸往南走到前屿西路桥 → 过桥回东岸 → 东岸往北走回 B 亭进站 → 站厅 → 再从 B 口出来 → 再走回去进站。只走路。"""
+    await pg.evaluate('window.__fzNavRes = 0.35')
+    ex, si = await station_to_exit(pg, 'fzqy', "x.attr === 'fzriver'", 'fzqy')
+    ok('fzqy:B:exit data (B, line 2, 福马路 → 凤坂河, verified:false)', bool(ex) and ex['n'] == 'B' and ex['line'] == 2 and ex['road'] == '福马路' and ex['to'][0] == '凤坂河' and ex.get('verified') is False, ex)
+    ok('fzqy:B:net e, walk-only (routes B + D unchanged)', si and si.get('net') == 'e' and set((si.get('boats') or {}).keys()) == {'B', 'D'}, si and {'net': si.get('net'), 'boats': list((si.get('boats') or {}).keys())})
+    T = await pg.evaluate("(async () => { const E = await import('/js/data/fz-exits.js'); return E.FZ_EXIT_TABLE.fzqy; })()")
+    ok('fzqy:exit table A / B / D / F (B → 凤坂河)', [r[0] for r in (T or [])] == ['A', 'B', 'D', 'F'] and '凤坂河' in T[1][1], T)
+    await pg.evaluate("""window.__odo === undefined && (window.__odo = { d: 0, last: null }, __game.scene.onAfterRenderObservable.add(() => { const p = __game.player.position, o = window.__odo; if (o.last) { const d = Math.hypot(p.x - o.last[0], p.z - o.last[1]); if (d < 2.5) o.d += d; } o.last = [p.x, p.z]; }))""")
+    D = await mod(pg); await nav(pg); await asyncio.sleep(1)
+    K = D['kiosks']['fzqy']
+    BB = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const g = id => M.FZR.bridges.find(b => b.id === id); return { b1: g('fb1'), b2: g('fb2') }; })()")
+    b1, b2 = BB['b1'], BB['b2']
+    ok('fzqy:kiosk on the 凤坂河 east bank just north of 福马路桥 (B, no pier)', K['n'] == 'B' and K['pier'] is None and K['x'] > b1['x'] and 0 < K['z'] - b1['z'] < 30, {'K': K, 'fb1': [b1['x'], b1['z']]})
+    R['perf']['q:kiosk:fzqy'] = await sample4(pg, 'q:kiosk:fzqy')
+    end = lambda b, sd, ex_=3.0: (b['x'] + sd * b['n'][0] * (b['half'] + ex_), b['z'] + sd * b['n'][1] * (b['half'] + ex_))   # sd=+1 西头 / -1 东头（n 朝西）
+    # 出口照：亭口朝 +z（顺东岸往上游）。出亭口 2.5 m、再往北 5 m（第三人称相机离开亭檐），朝西北看河面和对岸
+    s0 = await st(pg); await legs(pg, [[s0['pos'][0], s0['pos'][2] + 2.5], await W(pg, *QY_CAM['exit'][0])], False)
+    if OUT:
+        await look(pg, *(await W(pg, *QY_CAM['exit'][1])), 0.04); await shot(pg, 'q_qy_exit_B_out')
+    R['perf']['q:exitOut'] = await sample4(pg, 'q:exitOut')
+    # 过福马路桥到西岸
+    await pg.evaluate('window.__odo.d = 0')
+    e1 = await W(pg, *end(b1, -1)); w1 = await W(pg, *end(b1, 1))
+    okb = await go(pg, *e1, '前屿 B → 福马路桥东头') and await legs(pg, [await W(pg, b1['x'], b1['z']), w1], True)
+    R['qyWalk'] = {'fb1': round(await pg.evaluate('window.__odo.d'), 1)}
+    ok('fzqy:walk B kiosk → over 福马路桥 to the west bank (≤ 120 m)', okb and await near(pg, *w1, 2.0) and R['qyWalk']['fb1'] <= 120, {'odo': R['qyWalk']['fb1'], 'pos': (await st(pg))['pos']})
+    if OUT:
+        await legs(pg, [await W(pg, *QY_CAM['west'][0])], False); await look(pg, *(await W(pg, *QY_CAM['west'][1])), 0.04); await shot(pg, 'q_qy_kiosk_from_west_bank')
+    R['perf']['q:westBank'] = await sample4(pg, 'q:westBank')
+    # 西岸往南到前屿西路桥，过桥回东岸
+    await pg.evaluate('window.__odo.d = 0')
+    w2 = await W(pg, *end(b2, 1)); e2 = await W(pg, *end(b2, -1))
+    okc = await go(pg, *w2, '福马路桥西头 → 前屿西路桥西头')
+    if OUT:
+        await look(pg, *(await W(pg, *QY_CAM['fb2'][1])), 0.04); await shot(pg, 'q_qy_qianyu_west_rd_bridge')
+    R['perf']['q:fb2West'] = await sample4(pg, 'q:fb2West')
+    okc = okc and await legs(pg, [await W(pg, b2['x'], b2['z']), e2], True); R['qyWalk']['fb2'] = round(await pg.evaluate('window.__odo.d'), 1)
+    ok('fzqy:walk west bank south → over 前屿西路桥 back to the east bank', okc and await near(pg, *e2, 2.0), {'odo': R['qyWalk']['fb2'], 'pos': (await st(pg))['pos']})
+    # 东岸往北走回 B 亭，半路回头看亭
+    await pg.evaluate('window.__odo.d = 0')
+    okv = await go(pg, *(await W(pg, *QY_CAM['east'][0])), '前屿西路桥东头 → 东岸看亭')
+    if OUT:
+        await look(pg, *(await W(pg, *QY_CAM['east'][1])), 0.05); await shot(pg, 'q_qy_kiosk_from_east_bank')
+    R['perf']['q:eastBank'] = await sample4(pg, 'q:eastBank')
+    okk, s_, m = await enter_kiosk(pg, D, 'fzqy'); R['qyWalk']['back'] = round(await pg.evaluate('window.__odo.d'), 1)
+    ok('fzqy:walk the east bank back into B kiosk → station', okv and okk, [s_['pos'], m])
+    await asyncio.sleep(0.5); await restore_check(pg, 'fzqy:B')
+    # 站厅：B 出口牌 + 出入口信息牌
+    await auto(pg, [[FO + 10, -14], [FO + 4, -11]], False)
+    if OUT:
+        s = await st(pg); await pg.evaluate(f"__game.player.yaw = Math.atan2({FO - 4} - {s['pos'][0]}, -17.9 - {s['pos'][2]}); __game.player.pitch = -0.02"); await asyncio.sleep(0.8); await shot(pg, 'q_qy_concourse_exit_table')
+        await pg.evaluate(f"__game.player.yaw = Math.atan2({FO + 10} - {s['pos'][0]}, -18.5 - {s['pos'][2]}); __game.player.pitch = -0.05"); await asyncio.sleep(0.8); await shot(pg, 'q_qy_concourse_exit_B_sign')
+    await hall_sample(pg, 'q:concourse')
+    # 再从 B 口出来
+    await auto(pg, [[FO + 10, -16]], False); await auto(pg, [[FO + 10, -30], [FO + 10, -36]], False)
+    await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, 'fzqy:B:backOut')
+    si = await street_info(pg); ok('fzqy:B:backOutToRiver', si and si.get('kiosk') == 'fzqy' and si.get('river') and si.get('net') == 'e', si)
+    D = await mod(pg); await nav(pg)
+    R['perf']['q:kiosk2:fzqy'] = await sample4(pg, 'q:kiosk2:fzqy')
+    okk, s_, m = await enter_kiosk(pg, D, 'fzqy'); ok('fzqy:B:walk in again (ends in station)', okk, [s_['pos'], m])
+    await restore_check(pg, 'fzqy:B2')
+# 前屿 测试机位（[站位, 看向]，游戏 e 网坐标；复核见 /workspace/fzriver/qy/vp*.py）
+QY_CAM = {'exit': [(1039.0, -307.0), (1012.0, -262.0)], 'west': [(992.0, -322.0), (1037.0, -318.0)], 'fb2': [(986.0, -440.0), (1003.3, -445.4)], 'east': [(1038.0, -340.0), (1037.0, -318.0)]}
+
 async def run_lhs(pg):
     """罗汉山 B（南口，厦坊路玄南岭路口南侧）：1 号线站台 → 楼梯 → 站厅（出入口信息牌 A1 / A3 / B / C1 / C2 + B 出口牌）→ B 出口通道 →
     琴亭湖南岸东段出口亭（3B 湖岸步道，亭口朝湖）→ 到琴亭 → 绕到湖口「琴亭湖」牌 → 沿南岸走过 B 亭到湖东头回头看亭 → 走回 B 亭进站 → 站厅 → 再从 B 口出来 → 再走回去进站。只走路。"""
@@ -2359,8 +2426,8 @@ async def main():
     if HALF: await _vp(pg, HALF_VP); log('viewport: walking / riding at', HALF_VP, '; shots + perf at', FULL_VP)
     await pg.evaluate("""(() => { const g=__game; g.east.ensure(); g.east.side='fz'; g.east.cur={st:g.station, loc:'fzmetro', area:'metro'}; g.station.kit.root.setEnabled(false); g.fzMetro.enterFromRailway(g.player); })()""")
     await asyncio.sleep(1.5)
-    if E1B or E2B or E2C or E2D or E3A or E3B or E4A or E5 or E6A or E6B or E7A or E7B or E7C or E8A or E8B or EAFZ or ELHS:
-        await (run_lhs(pg) if ELHS else run_afz(pg) if EAFZ else run_8b(pg) if E8B else run_8a(pg) if E8A else run_7c(pg) if E7C else run_7b(pg) if E7B else run_7a(pg) if E7A else run_6b(pg) if E6B else run_6a(pg) if E6A else run_5(pg) if E5 else run_4a(pg) if E4A else run_3b(pg) if E3B else run_3a(pg) if E3A else run_2d(pg) if E2D else run_2c(pg) if E2C else run_2b(pg) if E2B else run_1b(pg))
+    if E1B or E2B or E2C or E2D or E3A or E3B or E4A or E5 or E6A or E6B or E7A or E7B or E7C or E8A or E8B or EAFZ or ELHS or EQY:
+        await (run_qy(pg) if EQY else run_lhs(pg) if ELHS else run_afz(pg) if EAFZ else run_8b(pg) if E8B else run_8a(pg) if E8A else run_7c(pg) if E7C else run_7b(pg) if E7B else run_7a(pg) if E7A else run_6b(pg) if E6B else run_6a(pg) if E6A else run_5(pg) if E5 else run_4a(pg) if E4A else run_3b(pg) if E3B else run_3a(pg) if E3A else run_2d(pg) if E2D else run_2c(pg) if E2C else run_2b(pg) if E2B else run_1b(pg))
         R['perfWorst'] = {'tris': max(R['perf'].items(), key=lambda kv: kv[1]['tris']) if R['perf'] else None, 'draws': max(R['perf'].items(), key=lambda kv: kv[1]['draws']) if R['perf'] else None}
         ok('perf:budget', all(v['draws'] <= BUDGET['draws'] and v['tris'] <= BUDGET['tris'] for v in R['perf'].values()), R['perf'])
         R['errors'] = [l for l in errs(logs) if l[0] in ('error', 'pageerror')]; ok('noPageErrors', not R['errors'], R['errors'][:5])
