@@ -77,7 +77,7 @@ async def main():
       PW = [(846.0, -31.5), (838.0, -33.0), (832.0, -35.5), (834.0, -42.0), (834.0, -53.0), (832.0, -66.0), (822.0, -62.0), (817.0, -56.0), (817.5, -46.0)]
       for a, b in zip(PW, PW[1:]):
         r, q, ym = await walk(list(a), list(b), 3)
-        good = bool(r) and math.hypot(q['x'] - b[0], q['z'] - b[1]) < 2.5 and ym['y'] > -0.6 and not ym['btn'] and not q['water']
+        good = bool(r) and math.hypot(q['x'] - b[0], q['z'] - b[1]) < 2.5 and ym['y'] > -2.3 and not ym['btn'] and not q['water']   # 矮驳岸草坡最低 -2.0（同桥头判据）；掉水会到 -3
         allok = allok and good; R.setdefault('peninsula', []).append([a, b, q, ym, good])
         print('PEN', a, '->', b, 'end', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'OK' if good else 'FAIL', flush=True)
     STUBS = [('huagong_stub', (790.0, -6.0), (812.0, -6.0), lambda q: q['x'] < 796.0), ('north_outlet', (1071.0, 80.5), (1082.0, 80.5), lambda q: q['x'] < 1074.9)]
