@@ -80,7 +80,9 @@ ok('g2day skips tileCull (stable day count)', /g2day\.getChildMeshes\(\)/.test(f
   const A5 = F.a5 || {};
   const g4 = new Set(A4.gone.houses || []), g5 = new Set(A5.gone && A5.gone.houses || []), g6 = new Set(A6.gone && A6.gone.houses || []);
   ok(`old houses unchanged except 4A / 5 / 6A gone flags`, !hc.length || hc.every(i => (g4.has(i) && NE.houses[i].gone === '4A') || (g5.has(i) && NE.houses[i].gone === '5') || (g6.has(i) && NE.houses[i].gone === '6A')), hc);
-  const tc = O.trees.map((t, i) => J(t) !== J(NE.trees[i]) ? i : -1).filter(i => i >= 0);
+  // 罗汉山 B 亭口两侧 2 棵湖边柳树只打 gone（亭口 8.5 m 内），同 4A / 5 / 6A 规矩，不算「旧树变了」
+  const KL = (NE.kiosks || {}).fzlhs, lhsGone = i => KL && NE.trees[i][5] === 'gone' && Math.hypot(NE.trees[i][0] - KL.x, NE.trees[i][1] - (KL.z + 0.7)) < 8.5;
+  const tc = O.trees.map((t, i) => J(t) !== J(NE.trees[i]) ? i : -1).filter(i => i >= 0 && !lhsGone(i));
   const t4 = new Set(A4.gone.trees || []), t5 = new Set(A5.gone && A5.gone.trees || []), t6 = new Set(A6.gone && A6.gone.trees || []);
   ok(`old trees unchanged except 4A / 5 / 6A gone flags`, !tc.length || tc.every(i => (t4.has(i) || t5.has(i) || t6.has(i)) && NE.trees[i][5] === 'gone'), tc);
   const near = (k) => { const [cx, cz] = k.split(',').map(Number), x = (cx + 0.5) * NE.cell, z = (cz + 0.5) * NE.cell; const in6 = A6.zone && x > A6.zone[0] - 40 && x < A6.zone[2] + 40 && z > A6.zone[1] - 40 && z < A6.zone[3] + 40; return in6 || RV.gw.line.project(x, z).d < NE.cell * 0.75 + 40 || Math.hypot(x - A4.gate.x, z - A4.gate.z) < 80 || Math.hypot(x - A4.yz.c[0], z - A4.yz.c[1]) < 50 || (RV.yz && RV.yz.line.project(x, z).d < NE.cell * 0.75 + 50) || (F.a5 && Math.hypot(x - F.a5.gate.x, z - F.a5.gate.z) < 220); };

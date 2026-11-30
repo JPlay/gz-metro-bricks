@@ -1440,7 +1440,7 @@ async def hall_sample(pg, label):
     await pg.evaluate(HALL_TRAINS, 'live')
 async def run_lhs(pg):
     """罗汉山 B（南口，厦坊路玄南岭路口南侧）：1 号线站台 → 楼梯 → 站厅（出入口信息牌 A1 / A3 / B / C1 / C2 + B 出口牌）→ B 出口通道 →
-    琴亭湖东头出口亭（3B 湖岸步道）→ 沿北岸到琴亭 → 绕回南岸到湖口「琴亭湖」牌 → 走回 B 亭进站 → 站厅 → 再从 B 口出来 → 再走回去进站。只走路。"""
+    琴亭湖南岸东段出口亭（3B 湖岸步道，亭口朝湖）→ 到琴亭 → 绕到湖口「琴亭湖」牌 → 沿南岸走过 B 亭到湖东头回头看亭 → 走回 B 亭进站 → 站厅 → 再从 B 口出来 → 再走回去进站。只走路。"""
     await pg.evaluate('window.__fzNavRes = 0.35')
     ex, si = await station_to_exit(pg, 'fzlhs', "x.attr === 'fzriver'", 'fzlhs')
     ok('fzlhs:B:exit data (B, line 1, 厦坊路 → 琴亭湖公园, verified:false)', bool(ex) and ex['n'] == 'B' and ex['line'] == 1 and ex['road'] == '厦坊路' and ex['to'][0] == '琴亭湖公园' and ex.get('verified') is False, ex)
@@ -1451,38 +1451,37 @@ async def run_lhs(pg):
     D = await mod(pg); await nav(pg); await asyncio.sleep(1)
     K = D['kiosks']['fzlhs']
     B3 = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const b = M.FZR.b3; return { c: b.lake.c, ting: b.ting, sign: b.signs.find(s => s.id === 'qth') }; })()")
-    ok('fzlhs:kiosk at the east end of 琴亭湖 (B, no pier)', K['n'] == 'B' and K['pier'] is None and K['x'] > B3['c'][0] + 80, {'K': K, 'lake': B3['c']})
+    ok('fzlhs:kiosk on the south shore east part of 琴亭湖, mouth to the lake (B, no pier)', K['n'] == 'B' and K['pier'] is None and K['x'] > B3['c'][0] + 80 and K['z'] < B3['c'][1], {'K': K, 'lake': B3['c']})
     R['perf']['q:kiosk:fzlhs'] = await sample4(pg, 'q:kiosk:fzlhs')
-    # 出口照：出亭口 2.5 m 再往湖边走 ~11 m（相机离开亭檐，避开 (337, 1048.6) 的路灯），朝湖心
-    s0 = await st(pg); await legs(pg, [[s0['pos'][0], s0['pos'][2] + 2.5], await W(pg, K['x'] - 11, K['z'] + 6)], False)
+    # 出口照：亭口朝 +z 正对湖。出亭口 2.5 m、再沿岸往东 7 m（第三人称相机离开亭檐，亭子在画面左外），朝北偏西看湖面和北岸
+    s0 = await st(pg); await legs(pg, [[s0['pos'][0], s0['pos'][2] + 2.5], await W(pg, K['x'] + 7, K['z'] + 4.5)], False)
     if OUT:
-        await look(pg, *(await W(pg, *B3['c'])), 0.06); await shot(pg, 'q_lhs_exit_B_out')
+        await look(pg, *(await W(pg, K['x'] - 25, K['z'] + 91)), 0.04); await shot(pg, 'q_lhs_exit_B_out')
     # 沿北岸走到琴亭（亭前湖边那一侧）
     await pg.evaluate('window.__odo.d = 0')
     Tg = B3['ting']; tp = await W(pg, Tg['x'] + 11 * math.cos(math.radians(210)), Tg['z'] + 11 * math.sin(math.radians(210)))   # 亭前 11 m：亭檐不压画面顶
     okt = await go(pg, *tp, '罗汉山 B → 琴亭'); odo = await pg.evaluate('window.__odo.d'); R['lhsWalk'] = {'ting': round(odo, 1)}
     ok('fzlhs:walk B kiosk → 琴亭 (≤ 220 m)', okt and await near(pg, *tp, 1.5) and odo <= 220, {'odo': round(odo, 1), 'pos': (await st(pg))['pos']})
     if OUT:
-        await look(pg, *(await W(pg, Tg['x'], Tg['z'])), 0.08); await shot(pg, 'q_lhs_ting')
-        await look(pg, *(await W(pg, K['x'], K['z'] - 2)), 0.04); await shot(pg, 'q_lhs_kiosk_from_ting')
+        await look(pg, *(await W(pg, Tg['x'], Tg['z'])), -0.06); await shot(pg, 'q_lhs_ting')
     R['perf']['q:ting'] = await sample4(pg, 'q:ting')
     # 绕回南岸，到湖口「琴亭湖」牌前
-    Sg = B3['sign']; sp = await W(pg, Sg['x'] + Sg['f'][0] * 6 - Sg['f'][1] * 2, Sg['z'] + Sg['f'][1] * 6 + Sg['f'][0] * 2)   # 牌前 6 m、侧移 2 m：避开路灯杆和柳树
+    Sg = B3['sign']; sp = await W(pg, Sg['x'] + Sg['f'][0] * 5, Sg['z'] + Sg['f'][1] * 5)   # 牌前 5 m，第一人称拍（第三人称相机退到 9 m 会把牌前那根路灯杆拍进近景）
     await pg.evaluate('window.__odo.d = 0')
     oks = await go(pg, *sp, '琴亭 → 琴亭湖牌'); R['lhsWalk']['sign'] = round(await pg.evaluate('window.__odo.d'), 1)
     ok('fzlhs:walk 琴亭 → 琴亭湖 sign', oks and await near(pg, *sp, 1.5), (await st(pg))['pos'])
     if OUT:
-        await look(pg, *(await W(pg, Sg['x'], Sg['z'])), 0.1); await shot(pg, 'q_lhs_qth_sign')
+        await pg.evaluate('__game.toggleView()'); await look(pg, *(await W(pg, Sg['x'], Sg['z'])), 0.05); await shot(pg, 'q_lhs_qth_sign'); await pg.evaluate('__game.toggleView()')
     R['perf']['q:qthSign'] = await sample4(pg, 'q:qthSign')
-    # 南岸往东走回 B 亭，半路回头看亭（侧面让开路灯 / 柳树）
+    # 沿南岸往东走过 B 亭到湖东头步道，回头看亭（亭口朝湖、背后是外圈楼）
     await pg.evaluate('window.__odo.d = 0')
-    vp = await W(pg, K['x'] - 28, K['z'] - 26)   # 南岸步道 (316, 1020)：离湖岸 4 m，亭边那棵树让到画面一侧
-    okv = await go(pg, *vp, '琴亭湖牌 → 南岸看亭')
+    vp = await W(pg, K['x'] + 26, K['z'] + 19)   # 湖东头步道 (346, 1038)：相机前 16 m、±45° 内无树 / 灯 / 椅
+    okv = await go(pg, *vp, '琴亭湖牌 → 湖东头看亭')
     if OUT:
-        await look(pg, *(await W(pg, K['x'], K['z'] - 2)), 0.05); await shot(pg, 'q_lhs_kiosk_from_south_shore')
-    R['perf']['q:southShore'] = await sample4(pg, 'q:southShore')
+        await look(pg, *(await W(pg, K['x'], K['z'] - 3)), 0.05); await shot(pg, 'q_lhs_kiosk_from_east_tip')
+    R['perf']['q:eastTip'] = await sample4(pg, 'q:eastTip')
     okk, s_, m = await enter_kiosk(pg, D, 'fzlhs'); R['lhsWalk']['back'] = round(await pg.evaluate('window.__odo.d'), 1)
-    ok('fzlhs:walk back along the south shore into B kiosk → station', okv and okk, [s_['pos'], m])
+    ok('fzlhs:walk from the east tip back into B kiosk → station', okv and okk, [s_['pos'], m])
     await asyncio.sleep(0.5); await restore_check(pg, 'fzlhs:B')
     # 站厅：B 出口牌 + 出入口信息牌
     await auto(pg, [[FO + 10, -14], [FO + 4, -11]], False)

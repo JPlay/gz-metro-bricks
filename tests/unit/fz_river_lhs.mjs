@@ -1,4 +1,4 @@
-// 罗汉山 B 出口（1 号线）→ 琴亭湖东头出口亭（e 网 3B 湖岸步道上）：数据 / 亭位 / 亭口 / 离湖岸 / 不挡房树灯 / 已建出口不动
+// 罗汉山 B 出口（1 号线）→ 琴亭湖南岸东段出口亭（亭口朝湖）（e 网 3B 湖岸步道上）：数据 / 亭位 / 亭口 / 离湖岸 / 不挡房树灯 / 已建出口不动
 import * as R from '../../js/data/fz-river.js';
 import { FZ_EXITS, FZ_EXIT_TABLE } from '../../js/data/fz-exits.js';
 import { FZ_STATIONS, FZ_LINES } from '../../js/data/fz-lines.js';
@@ -15,7 +15,7 @@ const K = R.KIOSKS.fzlhs, L = R.FZR.b3.lake, ring = []; for (let i = 0; i < L.ri
 ok('kiosk exists, exit B, no pier', K && K.n === 'B' && K.pier === null, K);
 const dSeg = (px, pz, [ax, az], [bx, bz]) => { const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz))); return Math.hypot(px - ax - vx * t, pz - az - vz * t); };
 const dLake = (x, z) => Math.min(...ring.map((p, i) => dSeg(x, z, p, ring[(i + 1) % ring.length])));
-ok('kiosk at the east end of 琴亭湖 (east of lake centre, 5–12 m from the shore)', K && K.x > L.c[0] + 80 && dLake(K.x, K.z) > 5 && dLake(K.x, K.z) < 12, { K, d: K && dLake(K.x, K.z) });
+ok('kiosk on the south shore of 琴亭湖, east part, mouth (+z) facing the lake 3–9 m away', K && K.x > L.c[0] + 80 && K.z < L.c[1] && dLake(K.x, K.z) > 3 && dLake(K.x, K.z) < 9 && R.isWater(K.x, K.z + 9) && !R.isWater(K.x, K.z + 3), { K, d: K && dLake(K.x, K.z) });
 ok('kiosk footprint (±2.9, -6.8..0.7) + mouth (+z 3 m) on flat dry land', [[-2.9, -6.8], [2.9, -6.8], [-2.9, 0.7], [2.9, 0.7], [0, -3], [0, 1.5], [0, 3], [-1.5, 2], [1.5, 2]].every(([dx, dz]) => R.isLand(K.x + dx, K.z + dz) && !R.isWater(K.x + dx, K.z + dz)));
 // 房子是转过的长方形（t = 长边方向，f = 朝向）：亭子框外扩 2 m 里按 0.5 m 网格取点，落进任何一栋就算挡
 const inHouse = h => { for (let x = K.x - 4.9; x <= K.x + 4.9; x += 0.5) for (let z = K.z - 8.8; z <= K.z + 5; z += 0.5) { const dx = x - h.x, dz = z - h.z, u = dx * h.t[0] + dz * h.t[1], v = dx * h.f[0] + dz * h.f[1]; if (Math.abs(u) < h.w / 2 && Math.abs(v) < h.d / 2) return true; } return false; };
