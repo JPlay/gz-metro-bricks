@@ -1189,6 +1189,13 @@ for _dx, _dz, _sc in [(-6.8, -2.5, 1.0), (6.8, -3.5, 0.92)]:
   TREES.append([round(_Ka['x'] + _dx, 2), round(_Ka['z'] + _dz, 2), 0.0, 1.0, _sc, 'gm'])
 # 鳌峰洲 A 亭小广场排在 roads 最后（已建 roads 保持原顺序前缀，同 3B / 4A 追加的规矩；面域早已并进 region）
 ROADS = [r for r in ROADS if r['id'] != 'kfzafz'] + [r for r in ROADS if r['id'] == 'kfzafz']
+# 罗汉山 B（南口，厦坊路玄南岭路口南侧；百度百科引官网 2023-02「B 口：福建海洋职业技术学校」，本地宝 2024-03「琴亭湖公园：罗汉山站 B 口出，
+#   往海洋职院 → 建发御湖湾方向步行约 800 米」）→ 琴亭湖东头（3B 已建湖岸步道上）。真实站 (1929, 4374) 在湖东头以东约 600 m；1:4 后约 140 m，
+#   亭直接放在湖东头步道上（同斗门 C / 光明港 D / 鳌峰洲 A：出站就到水边）。亭口朝 +z（同所有出口亭）。
+#   放在最后才登记：3B 的楼 / 树 / 路灯都按 KIOSK 让位（亭口前 28 m 走廊），早登记会让 3B 一圈楼的随机序列整个变掉。亭整个落在已建岸地里（不新增岸地 / 不挖洞，
+#   回站判定只看亭内 |lx| < 1.9、-6 < lz < -2.6，同其它亭），离湖岸 4.7 m、离外圈楼 7.8 m、离柳树 3.5 m、离路灯 / 长椅 4.5 m（tools: /workspace/fzriver/lhs/cand.py）。
+KIOSK['fzlhs'] = {'code': 'fzlhs', 'n': 'B', 'x': 344.0, 'z': 1046.0, 'pier': None}
+ROADS.append({'id': 'kfzlhs', 'poly': box(344.0 - 5, 1046.0 - 8, 344.0 + 5, 1046.0 + 3), 'plaza': True})
 DATA = {
   'id': 'e', 'K': K, 'Kgm': K_GM, 'WY': WY,
   'rivers': {k: {'zh': NAME[k][0], 'en': NAME[k][1], 'hw': HW[k], 'band': BAND[k], 'p': [v for x, z in CL[k].coords for v in (r2(x), r2(z))]} for k in CL},

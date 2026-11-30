@@ -102,7 +102,7 @@ ok('east end is sealed like 6B (capWall + far backdrop + colCap)', F.a7c
 
 // 不新建出口、不开船、不延长 B/D
 ok('no new kiosk / station; boats still only B and D; 6A/6B data still present',
-  Object.keys(F.kiosks).sort().join() === 'fzafz,fzdm,fzdmn,fzgmg' && A6 && A6B && A6.hqLen > 200 && A6B.westLen > 350
+  Object.keys(F.kiosks).sort().join() === 'fzafz,fzdm,fzdmn,fzgmg,fzlhs' && A6 && A6B && A6.hqLen > 200 && A6B.westLen > 350
   && (F.routes || []).every(r => r.id === 'D' || r.id === 'B') && F.route.id === 'B');
 
 // 交图机位

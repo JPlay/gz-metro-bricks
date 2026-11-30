@@ -106,7 +106,7 @@ ok('7A zone expanded so g7day covers the 7B river and lake (night sheen off → 
   && /a7aDay\(/.test(fsrc) && /g7day/.test(fsrc));
 
 ok('no new kiosk / station; boats still only B and D; 6A/6B/7A data still present',
-  Object.keys(F.kiosks).sort().join() === 'fzafz,fzdm,fzdmn,fzgmg' && A6 && A6B && A7
+  Object.keys(F.kiosks).sort().join() === 'fzafz,fzdm,fzdmn,fzgmg,fzlhs' && A6 && A6B && A7
   && A6.hqLen > 200 && A6B.westLen > 350
   && (F.routes || []).every(r => r.id === 'D' || r.id === 'B') && F.route.id === 'B');
 
