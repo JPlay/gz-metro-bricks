@@ -19,7 +19,8 @@ CLIP = [760.0, -250.0, 1145.0, 95.0]     # 8A + 8B 合并范围（铺地 / 夜�
 BOX8B = box(760.0, -130.0, 1150.0, 96.0)
 POND_SEAL_Z = -3.5        # 化工河短接头封口（茶香路桥北）
 CULV_SEAL_Z = 82.5        # 北出水口 → 化工路涵洞封口
-STUB_H = box(796.0, -9.0, 806.6, POND_SEAL_Z)                     # 茶香路桥北：短接头（矩形，桥面盖到 z≈-7）
+STUB_H = box(796.0, -9.0, 806.6, POND_SEAL_Z)
+OUTLET = box(1074.9, 74.0, 1077.9, CULV_SEAL_Z)                    # 北出水口直渠（3 m 宽）                     # 茶香路桥北：短接头（矩形，桥面盖到 z≈-7）
 STUBZ = [box(793.0, -20.0, 810.0, -2.0), box(1060.0, 72.4, 1095.0, 90.0)]   # 短接头两岸保持 3 m 石岸 + 石栏（不降矮驳岸）
 FBW = 3.0                 # 步行桥桥面宽（游戏米；影像 1:4 量得 1.4–1.8，人走不开，按 3 号码头栈桥同宽）
 
@@ -34,6 +35,8 @@ def water8b():
   w = w.difference(box(760.0, -8.6, 808.0, 40.0)).union(STUB_H).buffer(0)
   # 北出水口：截到涵洞封口线
   w = w.difference(box(1040.0, CULV_SEAL_Z, 1110.0, 120.0)).buffer(0)
+  # 北出水口窄渠：描图边是锯齿（1.7–2.2 m 宽、斜口）→ 换成 3 m 宽的直渠，两侧直墙，封口墙正东西向
+  w = w.difference(box(1060.0, 74.6, 1095.0, 120.0)).union(OUTLET).buffer(0)
   if w.geom_type == 'MultiPolygon':
     w = unary_union([p for p in w.geoms if p.area > 4.0])
   return w
@@ -313,7 +316,7 @@ def data(g, water, land, B8):
     'pier1': B8['pier1'],
     'ferris': ferris(),
     'seams': {'x': SEAM_X, 'z': SEAM_Z},
-    'seals': [[795.0, POND_SEAL_Z, 807.5, POND_SEAL_Z], [1066.0, CULV_SEAL_Z, 1084.0, CULV_SEAL_Z]],
+    'seals': [[796.0, POND_SEAL_Z, 806.6, POND_SEAL_Z], [1074.9, CULV_SEAL_Z, 1077.9, CULV_SEAL_Z]],
     'loop': {k: _snap_loop(v['game'], water, land) for k, v in LW.items() if isinstance(v, dict) and 'game' in v},
     'plates': [{'x': B8['pier1']['sign']['x'], 'z': B8['pier1']['sign']['z'], 'f': B8['pier1']['sign']['f'], 'lines': B8['pier1']['sign']['lines'], 'pier': 1}],
     'area': round(water8b().area, 1),
@@ -324,13 +327,13 @@ def data(g, water, land, B8):
 # 8B 取景机位 [x, z, lookX, lookZ, pitch, eye, hover]（都站在步道层平地 / 桥面上，离水 ≥ 6 m，前景不贴灯杆树干）
 CAMS = {
   'island':   [838.0, -16.0, 826.0, -46.0, 0.08, 1.7, 0],
-  'cx_seal':  [801.3, -8.0, 801.3, -1.0, 0.30, 1.7, 1],     # 茶香路桥北栏外悬停，朝北看化工河短接头暗涵封口
+  'cx_seal':  [801.3, -7.6, 801.3, -3.5, 0.55, 0.5, 1],     # 茶香路桥北栏外悬停，朝北看化工河短接头暗涵封口
   'chaxiang': [794.0, -30.0, 801.0, -13.0, 0.06, 1.7, 0],
   'fbs':      [847.5, -87.75, 858.0, -72.0, 0.06, 1.7, 0],
   'seamw':    [943.0, -27.0, 905.0, -50.0, 0.05, 1.7, 0],
   'north':    [1094.75, 6.75, 1060.0, 40.0, 0.05, 1.7, 0],
   'pier1':    [1027.0, 34.0, 1046.0, 16.0, 0.06, 1.7, 0],
-  'culvert':  [1077.6, 72.6, 1076.0, 84.0, 0.22, 1.7, 1],   # FB-NB 北栏外悬停，朝北看出水口暗涵封口
+  'culvert':  [1076.4, 73.6, 1076.4, 82.5, 0.33, 0.6, 1],   # FB-NB 北栏外悬停，朝北看出水口暗涵封口
   'ferris_sign':  [1001.5, -102.7, 1027.0, -12.0, -0.22, 1.7, 0],
   'ferris_pier3': [1107.6, -76.5, 1027.0, -12.0, -0.2, 1.7, 1],
 }

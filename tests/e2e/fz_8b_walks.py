@@ -72,7 +72,7 @@ async def main():
     allok = allok and good; R['pier1'].append(['past-tip', q, ym, good]); print('PIER1 past tip blocked', [q['x'], q['y'], q['z']], 'ymin', round(ym['y'], 3), 'OK' if good else 'FAIL', flush=True)
     # ---- ③ 短接头 / 出水口：从岸上横穿 → 石栏挡住 ----
     # 化工河短接头（茶香路桥北，x 796–806.6，z -8.6..-3.5）：西岸 → 东岸；北出水口窄渠（x≈1075.5–1077.6，z 77–82.5）：西岸 → 东岸
-    STUBS = [('huagong_stub', (790.0, -6.0), (812.0, -6.0), lambda q: q['x'] < 796.0), ('north_outlet', (1071.0, 80.5), (1082.0, 80.5), lambda q: q['x'] < 1075.4)]
+    STUBS = [('huagong_stub', (790.0, -6.0), (812.0, -6.0), lambda q: q['x'] < 796.0), ('north_outlet', (1071.0, 80.5), (1082.0, 80.5), lambda q: q['x'] < 1074.9)]
     for name, p0, p1, stayed in STUBS:
       r, q, ym = await walk(p0, p1, 3)
       good = stayed(q) and ym['y'] > -0.3 and not ym['btn'] and q['land']
