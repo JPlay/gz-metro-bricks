@@ -227,6 +227,7 @@ export async function start() {
     player.syncSeat();
     player.updateCamera(dt, scene);
     if (!inXm && !(east && east.cur)) G.station.update(dt, player, cam, Audio, metro);
+    if (inXm && cm.station && cm.portalVis) cm.portalVis(cam);   // 无缝出口：镜头定了以后再决定街区 / 车站开哪一份
     // 动作按钮：车厢里优先“坐下 / 起身”，否则售票机 / 闸机
     const hotelAct = hotel ? hotel.update(dt) : null; if (clan) clan.update(dt); if (east) east.update(dt);
     // 厦门北走楼梯回国铁：east.update 这一帧拆了地铁站，后面的区域 / HUD 要按国铁算
@@ -265,7 +266,7 @@ export async function start() {
     else G.zone = G.station.zoneOf(p);
     // 在地面上看不到地下的列车（车站全在地下）：用 layerMask 跳过列车网格，省掉两列车 ~6 万三角形
     // 纪念堂站厅：镜头没对着楼扶梯洞口时也看不到列车（见 Station.trainsHidden）
-    { const lm = G.zone.kind === 'street' || G.zone.kind === 'hall' || G.zone.kind === 'passage' || (!inXm && !(east && east.cur) && !G.inTunnel && G.station.trainsHidden(G.zone, cam)) ? 0x0FFFFFFF : 0x1FFFFFFF; if (cam.layerMask !== lm) cam.layerMask = lm; }
+    { const lm = G.zone.kind === 'street' || G.zone.kind === 'hall' || G.zone.kind === 'passage' || (!inXm && !(east && east.cur) && !G.inTunnel && G.station.trainsHidden(G.zone, cam)) || (inXm && !G.inTunnel && !G.aboard && cm.trainsHidden && cm.trainsHidden(cam)) ? 0x0FFFFFFF : 0x1FFFFFFF; if (cam.layerMask !== lm) cam.layerMask = lm; }
     // 站台上看列车：只有自己坐的那列车画车厢里的屏（线路图条 / LCD / 呼吸光圈 / 亮面件），别的车隔着窗看不清，省 4 次绘制 / 列；
     // 地下没有太阳：列车不投太阳阴影（每列车 3 次阴影绘制）
     for (const t of [...metro.trains, ...(cm ? cm.trains : [])]) {

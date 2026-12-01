@@ -34,11 +34,11 @@ for (const [id, L] of Object.entries(FZ_LINES)) for (const c of L.stations) if (
 Object.assign(FZ_EXITS, {
   // 内河 2D：东街口 C 的三坊七巷（南后街）街区并进内河场景（fzRiver.nhjStreet），南后街一路走到安泰河边的三坊七巷南口牌坊
   fzdjk: { n: 'C', x: 10, line: 1, road: '杨桥东路', to: ['三坊七巷（南后街）', '达明美食街'], toEn: ['Three Lanes and Seven Alleys (Nanhou Street)', 'Daming Food Street'], attr: 'fzriver' },
-  // 南门兜：两个能走出去的口 —— G1 于山（主出口，x 10）+ B 乌山（站厅南墙西段 x -14，街区键 fznmd_B）
+  // 南门兜：两个能走出去的口 —— G1 于山（主出口，x 10）+ B 乌山（无缝出口：站厅北墙西段 x -2，街区键 fznmd_B；原 x -14 会撞上站台楼梯井）
   //   乌山出口核对（第三批复核）：东南网/福州新闻网 2019-12 南门兜出入口表「B出入口：乌山风景区、乌塔公园、冠亚广场」，B 口步行约 150 m 到乌塔公园（大洋晶典旁）；
   //   三坊七巷官网交通页：D2 西南口约 500 m 到乌山历史风貌区南大门、A1 西北口约 450 m 到北门。我们的景点是乌塔 + 山脚广场 → 用 B。
   fznmd: { n: 'G1', x: 10, line: 1, road: '', to: ['于山风景区（白塔）', '五一广场'], toEn: ['Yushan Hill (White Pagoda)', 'Wuyi Square'],
-    more: [{ n: 'B', x: -14, line: 2, road: '', to: ['乌山风景区（乌塔）'], toEn: ['Wushan Hill (Black Pagoda)'], attr: 'fznmd_B' }] },
+    more: [{ n: 'B', x: -2, line: 2, road: '', to: ['乌山风景区（乌塔）'], toEn: ['Wushan Hill (Black Pagoda)'], attr: 'fznmd_B' }] },
   // 第三批（brief 景点表 #7 #9 #13）
   fzst: { n: 'B', x: 10, line: 1, road: '上藤路', to: ['烟台山（约600米）'], toEn: ['Yantai Hill (about 600 m)'] },
   fzgs: { n: 'A', x: 10, line: 2, road: '福马路', to: ['鼓山风景区'], toEn: ['Gushan Mountain Scenic Area'] },
@@ -46,11 +46,11 @@ Object.assign(FZ_EXITS, {
   fzdd: { n: 'C', x: 10, line: 1, road: '', to: ['上下杭'], toEn: ['Shangxiahang Historic District'] },
   fzxm: { n: 'B', x: 10, line: 4, road: '', to: ['西湖公园', '福建博物院'], toEn: ['West Lake Park', 'Fujian Museum'], attr: 'fzriver',   // 2A：西湖公园并进内河场景（B 口亭在公园牌楼南面）
     // 内河 1A：C 口出来是杨桥路白马河边（西水关码头，游船 A 线）；出口号示意（verified:false），街区见 js/world/fzRiver.js
-    more: [{ n: 'C', x: -14, line: 4, road: '杨桥路', to: ['白马河', '西水关码头'], toEn: ['Baima River', 'Xishuiguan Pier'], attr: 'fzriver', verified: false }] },
+    more: [{ n: 'C', x: -2, line: 4, road: '杨桥路', to: ['白马河', '西水关码头'], toEn: ['Baima River', 'Xishuiguan Pier'], attr: 'fzriver', verified: false }] },
   // 西洋 A：东西河边（黎明湖码头，游船 A 线）；出口号示意（verified:false）
   fzxiy: { n: 'A', x: 10, line: 2, road: '', to: ['东西河', '黎明湖码头'], toEn: ['Dongxi River', 'Liming Lake Pier'], attr: 'fzriver', verified: false },
   // 内河 2B：水部 C（古田路建华支巷交叉路口南侧，离东西河最近的口）→ 东西河北岸市民服务中心码头，步道约 106 m；出口号据维基站页（verified:false，未按站内导向图核实）
-  fzsb: { n: 'C', x: -14, line: 2, road: '古田路', to: ['东西河', '市民服务中心码头'], toEn: ['Dongxi River', 'Civic Center Pier'], attr: 'fzriver', verified: false },
+  fzsb: { n: 'C', x: -2, line: 2, road: '古田路', to: ['东西河', '市民服务中心码头'], toEn: ['Dongxi River', 'Civic Center Pier'], attr: 'fzriver', verified: false },
   // 内河 2C：宁化 A（工业路北侧）→ 白马河西岸上海西码头（游船 C 线终点），步道约 63 m、不过桥；出口号按小美 2C 定稿（verified:false，未按站内导向图核实）
   fznh: { n: 'A', x: 10, line: 2, road: '工业路', to: ['白马河', '上海西码头'], toEn: ['Baima River', 'Shanghai West Pier'], attr: 'fzriver', verified: false },
   // 内河 1B（东线，另一片河网 tools/fzriver/gen_e.py）：出口号来自福州新闻网 2025-04「乘地铁游福州」（斗门 C 温泉公园、光明港 D 光明港码头），东门 C 按计划示意；都未按站内导向图核实（verified:false）

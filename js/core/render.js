@@ -55,7 +55,7 @@ export class Render {
     s.environmentIntensity = lerp(1.0, 0.9, f);
     if (f > 0.5) this.preloadIndoor();
     const want = f > 0.5 && this.envIn ? this.envIn : this.env; if (s.environmentTexture !== want) s.environmentTexture = want;
-    this.sky.setEnabled(f < 0.98);
+    this.sky.setEnabled(f < 0.98 || !!this.forceSky);
     if (this.night) this.applyNight(1 - f);
   }
   /** 3C 夜景：在白天的户外 / 室内插值之上，按户外权重 w 再插到夜里的灯光（没有点光源 / 聚光灯） */
@@ -92,6 +92,8 @@ export class Render {
     const k = Math.min(1, dt * 2.5); const before = this.indoor;
     this.indoor += (this.indoorTarget - this.indoor) * k; if (Math.abs(this.indoor - this.indoorTarget) < 0.002) this.indoor = this.indoorTarget;
     if (before !== this.indoor) this.applyZone(this.indoor);
+    // 无缝出口：地下顺楼梯井往上能看到天时（XmMetro 每帧给 forceSky），天空穹顶照开（1 次绘制）
+    { const want = this.indoor < 0.98 || !!this.forceSky; if (this.sky.isEnabled(false) !== want) this.sky.setEnabled(want); }
     // 阴影跟随玩家
     if (focus) { const d = this.sun.direction; this.sun.position.set(focus.x - d.x * 30, focus.y - d.y * 30, focus.z - d.z * 30); }
   }

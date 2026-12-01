@@ -26,41 +26,62 @@ const RG = { halo: 0, pool: 1, streak: 2, line: 3 };
 const thawed = (m, f) => { const fr = !!m.isFrozen && typeof m.unfreeze === 'function'; if (fr) m.unfreeze(); f(m); if (fr) m.freeze(); };
 
 export class FzNight {
-  constructor(S) { this.S = S; this.on = false; this.mesh = null; this.atlasTex = null; this.saved = null; }
-  /** on = true 夜 / false 白天（还原）。重复调用无副作用 */
+  constructor(S, mode = 'full') { this.S = S; this.on = false; this.mode = mode; this.mesh = null; this.atlasTex = null; this.saved = null; this.ap = { sky: false, mats: false, haze: null, mouth: false }; }
+  /**
+   * on = true 夜 / false 白天。重复调用无副作用。
+   * 无缝出口：街区可以先建好（站里预载）、人走上地面才“激活”。mode（setMode）决定实际改哪些东西：
+   *   'off'  什么都不改（预载中 / 离开）；
+   *   'sky'  人在地下：只切夜空 / clearColor（Render.setNight，地下 indoor=1 时灯光不受影响）+ mouth 子集材质压暗 —— 顺楼梯往上看是夜空；
+   *          共用材质（列车 / 车站以外的 paint、glow）不动，雾不开
+   *   'full' 人在街上：原来的全套（夜雾 / 共用材质压暗 / 发光件 / 图集 / 夜灯 / 船）
+   */
   set(on, leaving = false) {
-    on = !!on; if (on === this.on) return; this.on = on; this._ck = null;
-    const S = this.S, s = S.scene, M = S.kit.M;
-    if (on) {
-      const water = bucketMat(s, M, 'paint@sea');
-      this.saved = { glow: M.glow.emissiveColor.clone(), water: water.emissiveColor.clone(), waterEnv: water.environmentIntensity, waterDirect: water.directIntensity, atlas: S.atlas.mat ? S.atlas.mat.emissiveTexture : null,
-        tint: this.tintMats().map(t => [t, t.albedoColor.clone()]) };
-      if (Render.active) Render.active.setNight(NIGHT.render);
-      if (S.haze) S.haze.restore();
-      S.haze = new Haze(s, s.activeCamera, NIGHT.haze); S.haze.apply();
-      thawed(M.glow, g => { g.emissiveColor = new B.Color3(...NIGHT.glow); });
-      // 纯顶点色材质（paint / paint@wall / paint@sea …，没有反照率贴图）夜里按 NIGHT.tint 乘暗偏蓝：顶点色按线性值直接进 PBR，白天调得很亮（白墙 #F3F1EA ≈ 1.0、水 #2F6670），
-      // 只压灯光时它们和带 sRGB 贴图的石板 / 铺装（白天就暗一档）差得越来越明显 → 夜里白墙 / 地坪几乎纯白、水面亮青（小美 night2 意见 ①②）。带贴图的材质不动
-      for (const [t] of this.saved.tint) { const k = this.tintOf(t); t.albedoColor = new B.Color3(k[0], k[1], k[2]); }
-      water.emissiveColor = new B.Color3(...NIGHT.water); if (water.environmentIntensity !== undefined) water.environmentIntensity = NIGHT.waterEnv; if (water.directIntensity !== undefined) water.directIntensity = NIGHT.waterDirect;   // 低月光在水面上的高光也压一压（水比岸上铺装暗一档）
-      if (S.atlas.mat) S.atlas.mat.emissiveTexture = this.nightAtlas();
-      this.lights().setEnabled(true);
-    } else {
-      const v = this.saved, water = bucketMat(s, M, 'paint@sea');
-      if (Render.active) Render.active.setNight(null);
-      if (S.haze) S.haze.restore();
-      // 回白天：换回 1B 的白天水汽（没有就不开雾）；离开河网（leaving）时 fzRiver.dispose 已经把雾还原到进河网之前，不再开
-      S.haze = !leaving && RIVER_HAZE[S.net] ? new Haze(s, s.activeCamera, RIVER_HAZE[S.net]) : null; if (S.haze) S.haze.apply();
-      if (v) { thawed(M.glow, g => { g.emissiveColor = v.glow; }); for (const [t, c] of v.tint || []) t.albedoColor = c; water.emissiveColor = v.water; if (v.waterEnv !== undefined) water.environmentIntensity = v.waterEnv; if (v.waterDirect !== undefined) water.directIntensity = v.waterDirect; if (S.atlas.mat && v.atlas) S.atlas.mat.emissiveTexture = v.atlas; }
-      if (this.mesh) this.mesh.setEnabled(false);
-      this.saved = null;
-    }
+    on = !!on; if (on === this.on && !leaving) return; this.on = on; this._ck = null;
+    const S = this.S; S.nightLod = on;
+    this.apply(leaving);
     if (S.boats) for (const b of Object.values(S.boats)) b.setNight(on);
-    S.nightLod = on; if (!leaving) S.lodNow(true);
+    if (!leaving && this.mode === 'full') S.lodNow(true);
+  }
+  setMode(mode) { if (mode === this.mode) return; this.mode = mode; this.apply(false); if (mode === 'full') this.S.lodNow(true); }
+  apply(leaving) {
+    const S = this.S, s = S.scene, M = S.kit.M, on = this.on, md = leaving ? 'off' : this.mode, ap = this.ap;
+    const want = { sky: on && md !== 'off', mats: on && md === 'full', haze: md === 'full' ? (on ? 'night' : (RIVER_HAZE[S.net] ? 'day' : null)) : null, mouth: on && md !== 'off' };
+    if (want.sky !== ap.sky) { ap.sky = want.sky; if (Render.active) Render.active.setNight(want.sky ? NIGHT.render : null); }
+    if (want.haze !== ap.haze) {
+      if (S.haze) { S.haze.restore(); S.haze = null; }
+      ap.haze = want.haze;
+      if (want.haze) { S.haze = new Haze(s, s.activeCamera, want.haze === 'night' ? NIGHT.haze : RIVER_HAZE[S.net]); S.haze.apply(); }
+    }
+    if (want.mats !== ap.mats) {
+      ap.mats = want.mats;
+      if (want.mats) {
+        const water = bucketMat(s, M, 'paint@sea');
+        this.saved = { glow: M.glow.emissiveColor.clone(), water: water.emissiveColor.clone(), waterEnv: water.environmentIntensity, waterDirect: water.directIntensity, atlas: S.atlas.mat ? S.atlas.mat.emissiveTexture : null,
+          tint: this.tintMats().map(t => [t, t.albedoColor.clone()]) };
+        thawed(M.glow, g => { g.emissiveColor = new B.Color3(...NIGHT.glow); });
+        // 纯顶点色材质（paint / paint@wall / paint@sea …，没有反照率贴图）夜里按 NIGHT.tint 乘暗偏蓝：顶点色按线性值直接进 PBR，白天调得很亮（白墙 #F3F1EA ≈ 1.0、水 #2F6670），
+        // 只压灯光时它们和带 sRGB 贴图的石板 / 铺装（白天就暗一档）差得越来越明显 → 夜里白墙 / 地坪几乎纯白、水面亮青（小美 night2 意见 ①②）。带贴图的材质不动
+        for (const [t] of this.saved.tint) { const k = this.tintOf(t); t.albedoColor = new B.Color3(k[0], k[1], k[2]); }
+        water.emissiveColor = new B.Color3(...NIGHT.water); if (water.environmentIntensity !== undefined) water.environmentIntensity = NIGHT.waterEnv; if (water.directIntensity !== undefined) water.directIntensity = NIGHT.waterDirect;   // 低月光在水面上的高光也压一压（水比岸上铺装暗一档）
+        if (S.atlas.mat) S.atlas.mat.emissiveTexture = this.nightAtlas();
+        this.lights().setEnabled(true);
+      } else {
+        const v = this.saved, water = bucketMat(s, M, 'paint@sea');
+        if (v) { thawed(M.glow, g => { g.emissiveColor = v.glow; }); for (const [t, c] of v.tint || []) t.albedoColor = c; water.emissiveColor = v.water; if (v.waterEnv !== undefined) water.environmentIntensity = v.waterEnv; if (v.waterDirect !== undefined) water.directIntensity = v.waterDirect; if (S.atlas.mat && v.atlas) S.atlas.mat.emissiveTexture = v.atlas; }
+        if (this.mesh) this.mesh.setEnabled(false);
+        this.saved = null;
+      }
+    }
+    // mouth 子集（独立克隆材质）：地下顺楼梯往上看到的亭子 / 近处街景，夜里也压暗（不影响共用材质）
+    if (want.mouth !== ap.mouth) {
+      ap.mouth = want.mouth; const mm = S.kit.mouthMatList || [];
+      if (want.mouth) { this.savedMouth = mm.map(t => [t, t.albedoColor ? t.albedoColor.clone() : null, t.emissiveColor ? t.emissiveColor.clone() : null]); for (const [t] of this.savedMouth) { if (t.name.includes('glow')) { if (t.emissiveColor) t.emissiveColor = new B.Color3(...NIGHT.glow); } else if (t.albedoColor && !t.albedoTexture && !(t.alpha < 1)) { const k = this.tintOf({ name: t.name.replace(/^mouth-/, '') }); t.albedoColor = new B.Color3(k[0], k[1], k[2]); } } }
+      else { for (const [t, a, e] of this.savedMouth || []) { if (a) t.albedoColor = a; if (e) t.emissiveColor = e; } this.savedMouth = null; }
+    }
   }
   /** 离开河网：先还原白天，再释放夜里建的贴图 / 网格 / 材质 */
   dispose() {
-    this.set(false, true);
+    this.mode = 'off'; this.apply(true);
     if (this.mesh) { const m = this.mesh; if (m.material) { if (m.material.emissiveTexture) m.material.emissiveTexture.dispose(); m.material.dispose(); } m.dispose(); this.mesh = null; }
     if (this.atlasTex) { this.atlasTex.dispose(); this.atlasTex = null; }
   }

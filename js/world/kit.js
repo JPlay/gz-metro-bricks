@@ -8,6 +8,7 @@
 import { Geo, hex } from '../core/geo.js';
 import { mats } from '../core/mats.js';
 import { LINES, OTHER_LINES } from '../data/lines.js';
+import { clipGeo, splitBox, mergeInto } from './clipHole.js';
 const B = window.BABYLON;
 export const FONT = '"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif';
 export const FONT_EN = '"Helvetica Neue",Helvetica,Arial,"Noto Sans",sans-serif';
@@ -41,6 +42,7 @@ export class Kit {
     this.scene = scene; this.M = mats(scene);
     this.root = new B.TransformNode(name, scene); if (parent) this.root.parent = parent;
     this.buckets = {}; this.colliders = []; this.atlas = null; this.meshes = []; this.byBucket = {}; this.mats = null; this.groups = null;
+    this.holes = []; this.mouths = []; this.mouthRoot = null; this.mouthNodes = {}; this.mouthMats = null;
   }
   g(name) { return this.buckets[name] || (this.buckets[name] = new Geo()); }
   get solid() { return this.g('paint'); }
@@ -53,7 +55,7 @@ export class Kit {
     const m = B.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, this.scene);
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
     m.parent = parent || this.root; m.isVisible = false; m.checkCollisions = true; m.isPickable = true; m.doNotSyncBoundingInfo = false;
-    m.metadata = { collider: true };
+    m.metadata = { collider: true, box: (!rx && !ry && !rz && !parent) ? [x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2] : null };
     if (!dynamic) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
     this.colliders.push(m);
     return m;
@@ -177,11 +179,80 @@ export class Kit {
    * 分区：把到目前为止写进各桶的几何封成一个“组”（finish 时每组的网格挂在 root 下单独的 TransformNode 上，
    * 可以按玩家位置整组开关，比如街面 / 地下）。之后的几何进新的桶；碰撞体、标牌图集仍挂在 root 上（不受开关影响）。
    */
+  /** 无缝出口：地面上挖楼梯井洞口（局部矩形）。finish 时把 y0..y1 地面带里落在洞里的三角形 / 碰撞切掉（clipHole.js） */
+  punch(x0, x1, z0, z1, y0 = -1.0, y1 = 0.45) { this.holes.push({ r: [x0, x1, z0, z1], y0, y1 }); }
+  /** 真三维挖空（地下出口通道占的体积）：方块里的三角形切掉、碰撞方块减掉 */
+  carve(x0, x1, y0, y1, z0, z1) { this.holes.push({ r: [x0, x1, z0, z1], y0, y1, cut: true }); }
+  /** mouth 子集：finish 时把 test 为真的三角形按桶跨组合并复制到 mouthRoot/name（从洞口另一边看过来时只画这一小份） */
+  mouth(name, test) { this.mouths.push({ name, test }); }
+  applyHoles(groups) {
+    const H = this.holes; if (!H.length) return;
+    for (const G of groups) for (const [name, g] of Object.entries(G.buckets)) {
+      if (g.empty) continue; const r = clipGeo(g, H);
+      g.p = r.p; g.n = r.n || []; g.c = r.c || []; g.u = r.u || []; g.i = r.i; if (g.b) g.b = r.b || [];
+    }
+    const keep = [];
+    for (const m of this.colliders) {
+      if (!m || m.isDisposed()) continue;
+      const bx = m.metadata && m.metadata.box;
+      if (bx) {
+        const parts = splitBox(bx, H);
+        if (parts.length === 1 && parts[0] === bx) { keep.push(m); continue; }
+        const md = m.metadata, nm = m.name; m.dispose();
+        for (const q of parts) { const c = this.colSlab(q[0], q[1], q[2], q[3], q[4], q[5], { name: nm }); c.metadata = { ...md, box: q }; keep.push(c); this.colliders.pop(); }
+        continue;
+      }
+      if (m.metadata && m.metadata.collider && m.getTotalIndices && m.getTotalIndices() > 36 && m.parent === this.root) {
+        const P = m.getVerticesData(B.VertexBuffer.PositionKind), I = m.getIndices();
+        if (P && I) { const r = clipGeo({ p: Array.from(P), i: Array.from(I) }, H); if (r.i.length !== I.length || r.p.length !== P.length) {
+          const vd = new B.VertexData(); vd.positions = r.p; vd.indices = r.i; vd.normals = []; B.VertexData.ComputeNormals(r.p, r.i, vd.normals);
+          const fr = m.isWorldMatrixFrozen; if (fr) m.unfreezeWorldMatrix(); vd.applyToMesh(m); m.computeWorldMatrix(true); if (fr) m.freezeWorldMatrix(); } }
+      }
+      keep.push(m);
+    }
+    this.colliders = keep;
+  }
+  buildMouths(groups, freeze) {
+    if (!this.mouths.length) return;
+    const s = this.scene, R = this.mouthRoot = new B.TransformNode(this.root.name + ':mouths', s);
+    R.position.copyFrom(this.root.position);
+    for (const mo of this.mouths) {
+      const node = this.mouthNodes[mo.name] = new B.TransformNode(this.root.name + ':mouth:' + mo.name, s); node.parent = R; node.setEnabled(false);
+      const merged = {};
+      for (const G of groups) for (const [name, g] of Object.entries(G.buckets)) {
+        if (g.empty) continue; const part = splitGeo(g, mo.test)[1]; if (part.empty) continue;
+        mergeInto(merged[name] || (merged[name] = new Geo()), part);
+      }
+      for (const [name, g] of Object.entries(merged)) {
+        const mat = this.mouthMats?.[name] || this.mats?.[name] || bucketMat(s, this.M, name), alpha = name === 'shade' || name === 'halo';
+        const m = g.toMesh('mouth:' + name, s, mat, node, { alpha });
+        if (name === 'glass') m.alphaIndex = 10; if (name === 'shade') m.alphaIndex = 1; if (name === 'halo') m.alphaIndex = 20;
+        m.isPickable = false; m.metadata = { mouth: mo.name };
+        if (freeze) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); m.doNotSyncBoundingInfo = true; }
+      }
+    }
+  }
+  /** 整套几何平移（福州内河换出口亭对齐）：根节点 + mouth 根一起挪，冻结的世界矩阵 / 包围盒重算 */
+  shift(dx, dz) {
+    const nodes = [this.root, this.mouthRoot].filter(Boolean);
+    for (const n of nodes) { n.position.x += dx; n.position.z += dz; }
+    for (const n of nodes) {
+      n.computeWorldMatrix(true);
+      for (const t of n.getDescendants(false)) {
+        if (!t.computeWorldMatrix) continue;
+        const fr = t.isWorldMatrixFrozen, ds = t.doNotSyncBoundingInfo;
+        if (fr) t.unfreezeWorldMatrix(); if (ds) t.doNotSyncBoundingInfo = false;
+        t.computeWorldMatrix(true);
+        if (ds) t.doNotSyncBoundingInfo = true; if (fr) t.freezeWorldMatrix();
+      }
+    }
+  }
   group(name, split) { (this.groups || (this.groups = [])).push({ name, buckets: this.buckets, split }); this.buckets = {}; }
   finish(freeze = true, restName = 'rest') {
     const s = this.scene, out = [];
     const groups = this.groups ? [...this.groups, { name: restName, buckets: this.buckets }] : [{ name: null, buckets: this.buckets }];
     this.groupNodes = this.groups ? {} : null; const seen = new Set();
+    this.applyHoles(groups);
     for (const G of groups) {
       let parent = this.root;
       if (G.name) { parent = this.groupNodes[G.name] = new B.TransformNode(this.root.name + ':' + G.name, s); parent.parent = this.root; }
@@ -205,6 +276,7 @@ export class Kit {
         }
       }
     }
+    this.buildMouths(groups, freeze);
     if (this.atlas) { const m = this.atlas.finish(this.root); this.byBucket.signs = m; out.push(m); }
     if (freeze) out.forEach(m => { m.computeWorldMatrix(true); m.freezeWorldMatrix(); m.doNotSyncBoundingInfo = true; });
     this.meshes = out;
@@ -213,6 +285,7 @@ export class Kit {
   }
   dispose() {
     if (this.atlas) this.atlas.dispose();
+    if (this.mouthRoot) { this.mouthRoot.dispose(false, false); this.mouthRoot = null; }
     this.root.dispose(false, false);
   }
 }

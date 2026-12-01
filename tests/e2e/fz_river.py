@@ -165,7 +165,7 @@ async def street_info(pg): return await pg.evaluate('__game.fzMetro.street ? __g
 async def boat(pg): return await pg.evaluate('__game.fzMetro.street && __game.fzMetro.street.boat ? __game.fzMetro.street.boat.info() : null')
 
 async def enter_kiosk(pg, D, code):
-    K = D['kiosks'][code]; a = await W(pg, K['x'], K['z'] + 3.2); b1 = await W(pg, K['x'], K['z'] + 0.6); b2 = await W(pg, K['x'], K['z'] - 4.4)
+    K = D['kiosks'][code]; a = await W(pg, K['x'], K['z'] + 3.2); b1 = await W(pg, K['x'], K['z'] + 0.6); b2 = await W(pg, K['x'], K['z'] - 5.6)
     await go(pg, *a, 'to kiosk ' + code); await legs(pg, [b1, b2], False)
     await wait(pg, '!__game.fzMetro.street', 8)
     s = await st(pg); m = await pg.evaluate('({ code: __game.fzMetro.code, street: !!__game.fzMetro.street })')
@@ -336,8 +336,8 @@ async def station_to_exit(pg, code, exit_pred, kiosk_code):
     zm = info['zm']; await pg.evaluate(f"__game.player.spawn({FO}+2, -12.95, {zm}, -Math.PI/2)"); await asyncio.sleep(1)
     await auto(pg, [[FO - 3, zm], [FO - 12, zm]], True); await auto(pg, [[FO - 21.5, zm]], True); await auto(pg, [[FO - 22, -6], [FO - 15, -12]], True)
     s = await st(pg); ok(f'{code}:concourse', s['zone'] == 'concourse', s['zone'])
-    exx = ex['x']; await night_base(pg); await auto(pg, [[FO + exx, -16]], True); await auto(pg, [[FO + exx, -20], [FO + exx, -36]], True)
-    if not await pg.evaluate('!!__game.fzMetro.street'): s = await st(pg); await auto(pg, [[FO + exx, s['pos'][2] - 6], [FO + exx, -36]], True)
+    exx = ex['x']; await night_base(pg); await auto(pg, [[FO + exx, -9.5]], True); await auto(pg, [[FO + exx, 2.0], [FO + exx, 8.6]], True)
+    if not await pg.evaluate('!!__game.fzMetro.street'): s = await st(pg); await auto(pg, [[FO + exx, s['pos'][2] + 4], [FO + exx, 8.6]], True)
     await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, code + ':enter')
     si = await street_info(pg); ok(f'{code}:{ex["n"]}:riverStreet', si and si.get('river') and si.get('kiosk') == kiosk_code and si.get('atlasOverflow') == 0, si)
     return ex, si
@@ -347,7 +347,7 @@ async def out_and_back(pg, D, code, n, net):
     await jreset(pg)
     okk, s, m = await enter_kiosk(pg, D, code); ok(f'{code}:{n}:walkIntoStation', okk, [s['pos'], m])
     await asyncio.sleep(0.5); await restore_check(pg, f'{code}:{n}')
-    await auto(pg, [[FO + 10, -30]], False); await auto(pg, [[FO + 10, -36]], False)
+    await auto(pg, [[FO + 10, -2.0]], False); await auto(pg, [[FO + 10, 2.0], [FO + 10, 8.6]], False)
     await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, f'{code}:{n}:backOut')
     si = await street_info(pg); ok(f'{code}:{n}:backOutToRiver', si and si.get('kiosk') == code and si.get('river') and si.get('net') == net, si)
     D2 = await mod(pg); await nav(pg)
@@ -1424,7 +1424,7 @@ async def run_afz(pg):
     R['hallTrains'] = await pg.evaluate("__game.fzMetro.slots.map(s => [s.line, s.step, s.state, s.train.root.isEnabled(), s.train.root.getChildMeshes(false).filter(m => m.isEnabled()).length, +s.train.root.position.x.toFixed(1)])")
     await pg.evaluate(HALL_TRAINS, 'live')
     # 再从 A 口出来
-    await auto(pg, [[FO + 10, -16]], False); await auto(pg, [[FO + 10, -30], [FO + 10, -36]], False)
+    await auto(pg, [[FO + 10, -9.5]], False); await auto(pg, [[FO + 10, 2.0], [FO + 10, 8.6]], False)
     await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, 'fzafz:A:backOut')
     si = await street_info(pg); ok('fzafz:A:backOutToRiver', si and si.get('kiosk') == 'fzafz' and si.get('river') and si.get('net') == 'e', si)
     D = await mod(pg); await nav(pg)
@@ -1506,7 +1506,7 @@ async def run_qy(pg):
         await pg.evaluate(f"__game.player.yaw = Math.atan2({FO + 10} - {s['pos'][0]}, -18.5 - {s['pos'][2]}); __game.player.pitch = -0.05"); await asyncio.sleep(0.8); await shot(pg, 'q_qy_concourse_exit_B_sign')
     await hall_sample(pg, 'q:concourse')
     # 再从 B 口出来
-    await auto(pg, [[FO + 10, -16]], False); await auto(pg, [[FO + 10, -30], [FO + 10, -36]], False)
+    await auto(pg, [[FO + 10, -9.5]], False); await auto(pg, [[FO + 10, 2.0], [FO + 10, 8.6]], False)
     await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, 'fzqy:B:backOut')
     si = await street_info(pg); ok('fzqy:B:backOutToRiver', si and si.get('kiosk') == 'fzqy' and si.get('river') and si.get('net') == 'e', si)
     D = await mod(pg); await nav(pg)
@@ -1568,7 +1568,7 @@ async def run_lhs(pg):
         await pg.evaluate(f"__game.player.yaw = Math.atan2({FO + 10} - {s['pos'][0]}, -18.5 - {s['pos'][2]}); __game.player.pitch = -0.05"); await asyncio.sleep(0.8); await shot(pg, 'q_lhs_concourse_exit_B_sign')
     await hall_sample(pg, 'q:concourse')
     # 再从 B 口出来
-    await auto(pg, [[FO + 10, -16]], False); await auto(pg, [[FO + 10, -30], [FO + 10, -36]], False)
+    await auto(pg, [[FO + 10, -9.5]], False); await auto(pg, [[FO + 10, 2.0], [FO + 10, 8.6]], False)
     await wait(pg, '!!__game.fzMetro.street', 8); await asyncio.sleep(0.5); await night_check(pg, 'fzlhs:B:backOut')
     si = await street_info(pg); ok('fzlhs:B:backOutToRiver', si and si.get('kiosk') == 'fzlhs' and si.get('river') and si.get('net') == 'e', si)
     D = await mod(pg); await nav(pg)
@@ -2448,8 +2448,8 @@ async def main():
     zm = info['zm']; await pg.evaluate(f"__game.player.spawn({FO}+2, -12.95, {zm}, -Math.PI/2)"); await asyncio.sleep(1)
     await auto(pg, [[FO - 3, zm], [FO - 12, zm]], True); await auto(pg, [[FO - 21.5, zm]], True); await auto(pg, [[FO - 22, -6], [FO - 15, -12]], True)
     s = await st(pg); ok(C0 + ':concourse', s['zone'] == 'concourse', s['zone'])
-    exx = ex['x']; await auto(pg, [[FO + exx, -16]], True); await auto(pg, [[FO + exx, -20], [FO + exx, -36]], True)
-    if not await pg.evaluate('!!__game.fzMetro.street'): s = await st(pg); await auto(pg, [[FO + exx, s['pos'][2] - 6], [FO + exx, -36]], True)
+    exx = ex['x']; await auto(pg, [[FO + exx, -9.5]], True); await auto(pg, [[FO + exx, 2.0], [FO + exx, 8.6]], True)
+    if not await pg.evaluate('!!__game.fzMetro.street'): s = await st(pg); await auto(pg, [[FO + exx, s['pos'][2] + 4], [FO + exx, 8.6]], True)
     si = await street_info(pg); ok(C0 + ':riverStreet', si and si.get('river') and si.get('kiosk') == C0 and si.get('atlasOverflow') == 0, si)
     await pg.evaluate(CLEAR)
     D = await mod(pg); await nav(pg); await asyncio.sleep(1)
@@ -2606,7 +2606,7 @@ async def main():
       # 黎明湖 → 西洋 A 出口亭 → 进站 → 再从 A 口出来
       await jreset(pg)
       okk, s, m = await enter_kiosk(pg, D, 'fzxiy'); ok('lmh:walkToXiyangA:intoStation', okk, [s['pos'], m])
-      await auto(pg, [[FO + 10, -30]], False); await auto(pg, [[FO + 10, -36]], False)
+      await auto(pg, [[FO + 10, -2.0]], False); await auto(pg, [[FO + 10, 2.0], [FO + 10, 8.6]], False)
       await wait(pg, '!!__game.fzMetro.street', 8)
       si = await street_info(pg); ok('fzxiy:A:backOutToRiver', si and si.get('kiosk') == 'fzxiy' and si.get('river'), si)
       D = await mod(pg); await nav(pg)

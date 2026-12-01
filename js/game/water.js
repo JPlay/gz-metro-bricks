@@ -82,7 +82,9 @@ export function installShore({ player, hud, Audio }) {
     const wet = streetWaterAt(p, street);
     // 内河街区：岸顶以下也有能站的地方（台阶、浮码头、船），只有真的在水面上才算落水；坐着（坐船）永远不算
     const river = !!(street && typeof street.waterAt === 'function');
-    const inHole = !inTunnel && onStreet && p.y < -0.15 && (!river || (!player.seat && !!wet && p.y < wet.surfaceY + 0.8));
+    // 无缝出口：出口亭楼梯井里（往下走进地铁）不是落水
+    const stair = !!(street && street.inStairwell && street.inStairwell(p));
+    const inHole = !inTunnel && onStreet && !stair && p.y < -0.15 && (!river || (!player.seat && !!wet && p.y < wet.surfaceY + 0.8));
     if (!inHole) {
       held = null;
       if (btn) btn.hidden = true;

@@ -6,7 +6,8 @@
  * 距离按真实方向、约 1:4 压缩（孩子走一两分钟就到）。只有外观 / 室外场地，不进楼；没有地面引导条。
  * 坐标：+x 东、+z 南；出口亭在原点，玩家从亭子里往 +z 走出来。
  */
-import { Kit } from './kit.js';
+import { Kit, bucketMat } from './kit.js';
+import { buildKiosk, nearTest, mouthSign, XP, inHole } from './exitPortal.js';
 import { hex, mix } from '../core/geo.js';
 import { FoodAtlas } from '../game/food-art.js';
 import * as D from './decor.js';
@@ -88,6 +89,17 @@ export function doorHit(d, lx, lz) {
 export const XM_STREET = { O: XS, net: 'xm', EXITS: XM_EXITS, LINES: XM_LINES, STATIONS: XM_STATIONS, brand: ['厦门地铁', 'Xiamen Metro'], exitZh, special: true };
 /** 这些街区的牌子 atlas 用 best-fit 装法（一行行顺序排会在高低不齐的牌子之间浪费大半张图） */
 const FIT_ATLAS = new Set(['wsp']);
+/** mouth 子集半径（m）：从地下顺 28° 楼梯井往上，能看到的街景大致在这个范围内（再远是天） */
+export const MOUTH_R = 70;
+/** mouth 子集的材质克隆（夜里单独压暗，不动共用材质）；list = 已建的全部克隆 */
+export function mouthMats(scene, M) {
+  const list = [], get = name => {
+    const key = 'mouth:' + name;
+    if (!M.colored[key]) { const base = bucketMat(scene, M, name), m = base.clone('mouth-' + name); m._normalTex = base._normalTex; M.colored[key] = m; }
+    const m = M.colored[key]; if (!list.includes(m)) list.push(m); return m;
+  };
+  return new Proxy({ list }, { get: (t, name) => name === 'list' ? t.list : (typeof name === 'string' && name !== 'then') ? get(name) : undefined });
+}
 export class XmStreet {
   /** ex：走出来的那个出口（一站多个可走出口时由 XmMetro.goStreet 传入）；key：景点街区表的键（默认站码，第二个出口用 ex.attr） */
   constructor(scene, code, N = XM_STREET, ex = null) {
@@ -97,16 +109,38 @@ export class XmStreet {
     this.atlas = new FoodAtlas(scene, 2048, FIT_ATLAS.has(code) ? { bestFit: 3 } : {});   // 牌子多的街区（SM）按最矮行装，省出空位
     { const q = this.atlas.quad.bind(this.atlas); this.atlas.quad = (x, y, z, w, h, a, uv) => q(x, y, z, w, h, Math.PI - a, uv); }   // 本文件约定：a=0 朝 -z、π 朝 +z、±π/2 朝 ±x
     D.reseed(code.length * 97 + code.charCodeAt(0));
+    k.mouthMats = mouthMats(scene, k.M); k.mouthMatList = k.mouthMats.list;
     this.ground(); this.kiosk();
     if (N.build) N.build(this); else if (!N.special) this.plain(); else if (code === 'jtou') this.jiangtou(); else if (code === 'lcu') this.lucuo(); else if (code === 'cyg') this.chengyi(); else if (code === 'hpu') this.houpu(); else if (ATTR_BUILD[code]) ATTR_BUILD[code](this); else this.plain();
+    // 无缝出口：亭子周围一份 mouth 子集（人在地下顺楼梯井往上看时只画它）
+    this.setupMouths();
     k.finish(true); this.atlas.finish(k.root, N.net + 'StreetSigns');
+    this.mouthSigns = (this.kioskSigns || []).map(o => { const node = k.mouthNodes[o.key || 'kiosk']; return node ? mouthSign(scene, node, o.ox, o.oz, o.paint) : null; }).filter(Boolean);
     if (this.after) this.after();   // 动画件（不冻结），如清水宫上空降落的飞机
     k.root.getChildMeshes(false).forEach(m => { m.receiveShadows = true; });
+    this.mode = 'full';
   }
-  dispose() { if (this.inside) { this.inside.dispose(); this.inside = null; } if (this.atlas) this.atlas.dispose(); this.kit.root.getChildMeshes(false).forEach(m => m.dispose()); this.kit.root.dispose(); }
+  setupMouths() { this.kit.mouth('kiosk', nearTest(0, 0, MOUTH_R)); }
+  /** 无缝出口显示档：'full' 街区整个开着（人在街上 / 镜头在地面以上）；'mouth' 只开亭子周围那一小份（人在地下顺楼梯井往上看）；'off' 全关 */
+  setMode(mode, key = 'kiosk') {
+    const k = this.kit, full = mode === 'full';
+    if (this.inside) { if (k.root.isEnabled(false)) k.root.setEnabled(false); }
+    else if (k.root.isEnabled(false) !== full) k.root.setEnabled(full);
+    if (k.mouthRoot) { const mo = mode === 'mouth'; if (k.mouthRoot.isEnabled(false) !== mo) k.mouthRoot.setEnabled(mo); if (mo) for (const [n, node] of Object.entries(k.mouthNodes)) { const on = n === key; if (node.isEnabled(false) !== on) node.setEnabled(on); } }
+    const col = mode !== 'off' && this._colWant !== false; if (this._colOn !== col) { this._colOn = col; k.setCollidersEnabled(col); }
+    this.mode = mode; this.mouthKey = key;
+  }
+  /** 人在不在当前出口亭的楼梯井里（water.js：这里低于地面不算掉水） */
+  inStairwell(p) { return !!this.O && inHole(this.O, p, 0.4) && p.y > XP.YC - 0.5; }
+  /** 碰撞开不开（人在街区一侧才开；XmMetro.toStreet / toStation） */
+  setCols(on) { this._colWant = !!on; this.setMode(this.mode || 'off', this.mouthKey); }
+  /** 街区环境（雾 / 夜景）：'full' = 人在街上；'sky' = 人在地下但街区是当前出口（只切夜空）；'off' = 预载 / 别的出口 */
+  setEnv(mode) { this.env = mode; }
+  dispose() { for (const a of this.mouthSigns || []) a.dispose(); this.mouthSigns = null; if (this.inside) { this.inside.dispose(); this.inside = null; } if (this.atlas) this.atlas.dispose(); this.kit.root.getChildMeshes(false).forEach(m => m.dispose()); this.kit.root.dispose(); }
   /** 回到出口亭（往里走）→ 回车站 */
-  wantsBack(p) { const XS = this.O, lx = p.x - XS.x, lz = p.z - XS.z; return lz < -2.6 && lz > -6 && Math.abs(lx) < 1.9 && p.y < 1.5; }
-  spawn() { return [this.O.x, 0.05, this.O.z + 1.2, 0]; }
+  /** 无缝出口：亭子里是敞开的楼梯井，人自己走下去（XmMetro 按高度切回车站一侧），不再有“走进亭子就回站”的触发 */
+  wantsBack() { return false; }
+  spawn() { return [this.O.x, XP.YT + 0.02, this.O.z + 1.2, 0]; }
   zoneOf(p) { return this.inside ? { ...this.inside.zoneOf(p), code: this.code, street: true } : { kind: 'street', net: this.N.net, code: this.code, street: true }; }
   info() { return { code: this.code, meshes: this.kit.root.getChildMeshes(false).length, atlasOverflow: this.atlas.overflow, atlasY: this.atlas.y + this.atlas.row, inside: this.inside ? (this.inside.id || 256) : null }; }
   /** 每帧：楼内 ↔ 街面切换；返回 'back' = 回车站 */
@@ -175,17 +209,9 @@ export class XmStreet {
     this.atlas.quad(x, 2.9, z - 0.02, 1.8, 0.5, ry, this.atlas.draw(1.8, 0.5, textPaint([name], { bg: '#1F5FA8', fg: '#FFFFFF' })));
     this.atlas.quad(x, 2.9, z + 0.02, 1.8, 0.5, ry + Math.PI, this.atlas.draw(1.8, 0.5, textPaint([name], { bg: '#1F5FA8', fg: '#FFFFFF' })));
   }
-  /** 厦门地铁出入口亭：灰框玻璃 + 顶上线路色 + 出口号；往 -z 是下去的楼梯 */
+  /** 厦门地铁出入口亭：灰框玻璃 + 顶上线路色 + 出口号；中间是敞开的楼梯井（js/world/exitPortal.js，楼梯往 -z 下到站厅） */
   kiosk() {
-    const k = this.kit, ex = this.ex, lc = this.N.LINES[ex.line].color, P = k.solid, M = k.metal, [bz, be] = this.N.brand, ez = this.N.exitZh;
-    P.slab(-2.6, 2.6, 0, 0.06, -6.4, 0.4, hex('#B9B5AD'), { ao: false });
-    for (let i = 0; i < 10; i++) { const z = -2.8 - i * 0.36, y = -0.18 - i * 0.24; P.slab(-1.8, 1.8, y - 0.08, y, z - 0.36, z, hex(i % 2 ? '#C9C5BD' : '#BDB9B1'), { ao: false }); P.slab(-1.75, 1.75, y, y + 0.004, z - 0.06, z, hex('#3A3F45'), { ao: false }); }   // 往下的踏步（看得到，走不下去：走进去就回车站）
-    P.slab(-1.9, 1.9, -3, -2.9, -6.4, -2.6, hex('#1B1E22'), { ao: false });
-    for (const sx of [-1, 1]) { k.glass.slab(sx * 2.5 - 0.02, sx * 2.5 + 0.02, 0.06, 2.9, -6.3, -0.2, hex('#D6EEF8')); k.colSlab(sx * 2.5 - 0.1, sx * 2.5 + 0.1, 0, 3, -6.4, 0.2); M.slab(sx * 2.5 - 0.08, sx * 2.5 + 0.08, 0, 3.1, 0.1, 0.3, hex('#5C646C'), { ao: false }); M.slab(sx * 2.5 - 0.08, sx * 2.5 + 0.08, 0, 3.1, -6.4, -6.2, hex('#5C646C'), { ao: false }); }
-    k.glass.slab(-2.5, 2.5, 0.06, 2.9, -6.34, -6.3, hex('#D6EEF8')); k.colSlab(-2.6, 2.6, 0, 3, -6.6, -6.3);
-    for (const sx of [-1, 1]) { k.rail(sx * 1.9, -2.6, sx * 1.9, -6.2, 0); k.colSlab(sx * 1.9 - 0.05, sx * 1.9 + 0.05, 0, 1.2, -6.2, -2.6); }
-    M.slab(-2.9, 2.9, 3.0, 3.25, -6.8, 0.7, hex('#6E767E'), { ao: false });
-    k.g('band').slab(-2.92, 2.92, 2.75, 3.0, 0.62, 0.72, hex(lc), { ao: false });
+    const ex = this.ex, lc = this.N.LINES[ex.line].color, [bz, be] = this.N.brand, ez = this.N.exitZh;
     const sign = (c, pw, ph) => {
       c.fillStyle = '#20272E'; c.fillRect(0, 0, pw, ph);
       c.fillStyle = lc; c.fillRect(0, 0, ph, ph); c.fillStyle = '#FFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -193,9 +219,7 @@ export class XmStreet {
       c.textAlign = 'left'; c.font = `800 ${ph * 0.36}px ${FONT}`; c.fillText(bz + (ex.n ? `  ${ez(ex.n)}` : '  出口'), ph * 1.2, ph * 0.38);
       c.font = `600 ${ph * 0.2}px ${FONT_EN}`; c.fillText(be + (ex.n ? ` · Exit ${ex.n}` : ' · Exit'), ph * 1.2, ph * 0.74);
     };
-    this.atlas.quad(0, 3.55, 0.72, 5.4, 0.62, Math.PI, this.atlas.draw(5.4, 0.62, sign));
-    M.slab(-2.7, 2.7, 3.25, 3.86, 0.6, 0.7, hex('#20272E'), { ao: false });
-    k.shade.shadeBlob(0, -2.8, 3.4, 4.2, 0.07, 0.25);
+    buildKiosk(this, 0, 0, { lc, sign, key: 'kiosk' });
   }
   /** 轻一点的树（4 团树冠，密林用） */
   lightTree(x, z, s = 1, kind = 0) {

@@ -82,6 +82,8 @@ export function installTileCull(street) {
     list,
     _view: null,
     shouldRefresh(cam, px, pz) { return viewNeedsRefresh(this._view, cam, px, pz); },
+    /** 无缝出口：河网整体平移（换对齐的出口亭）后，格子包围盒跟着挪，下次强制重算 */
+    shift(dx, dz) { for (const item of list) { item.key = null; for (const t of item.tiles) { t.min.x += dx; t.max.x += dx; t.min.z += dz; t.max.z += dz; t.cx += dx; t.cz += dz; } } this._view = null; },
     update(cam, opts = {}) {
       if (!cam || !list.length) return;
       const pos = cam.position, yaw = cam.rotation ? cam.rotation.y : 0;

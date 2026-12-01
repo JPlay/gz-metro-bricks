@@ -126,7 +126,7 @@ async def xm_one(pg, code):
     await pg.evaluate(f"__game.player.spawn({XO}+2, -12.95, {zm}, -Math.PI/2)"); await asyncio.sleep(1)
     await auto(pg, [[XO - 3, zm], [XO - 12, zm]], True); await auto(pg, [[XO - 21.5, zm]], True); await auto(pg, [[XO - 22, -6], [XO - 15, -12]], True)
     s = await st(pg); ok(f'xm:{code}:platformToConcourse', s['zone'] == 'concourse', s['pos'])
-    await auto(pg, [[XO + ex['x'], -16]], True); await auto(pg, [[XO + ex['x'], -20], [XO + ex['x'], -36]], True)
+    await auto(pg, [[XO + ex['x'], -9.5]], True); await auto(pg, [[XO + ex['x'], 2.0], [XO + ex['x'], 8.6]], True)
     street = await pg.evaluate("__game.xmMetro.street ? __game.xmMetro.street.info().code : null")
     ok(f'xm:{code}:exitToStreet', street == code, street)
     if street != code: return
@@ -141,7 +141,7 @@ async def xm_one(pg, code):
         for pt in list(reversed(path[:-1])): await auto(pg, [pt], True)
     await auto(pg, [[XSX, 2], [XSX, -1.5], [XSX, -4.5]], True); await asyncio.sleep(0.5)
     s = await st(pg); ok(f'xm:{code}:backToKiosk', not await pg.evaluate('!!__game.xmMetro.street') and s['pos'][2] < -33, s['pos'])
-    await auto(pg, [[XO + ex['x'], -20], [XO + ex['x'], -15]], True)
+    await auto(pg, [[XO + ex['x'], -9.5], [XO + ex['x'], -12.5]], True)
     await auto(pg, [[XO - 15, -12], [XO - 22, -6], [XO - 22, zm]], True); await auto(pg, [[XO - 10, zm]], True); await auto(pg, [[XO + 2, zm]], True)
     s = await st(pg); ok(f'xm:{code}:backToPlatform', s['zone'] == 'platform' and abs(s['pos'][1] + 13) < 0.3, s['pos'])
 async def xm(p):
