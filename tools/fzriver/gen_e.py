@@ -1209,6 +1209,10 @@ print('罗汉山 B gone trees', _GONE_LHS)
 #   亭身离水面 5.0 m、离楼 9.7 m、离树 5.3 m、离福马路路面 2.3 m（tools: /workspace/fzriver/qy/candq.py）。
 KIOSK['fzqy'] = {'code': 'fzqy', 'n': 'B', 'x': 1037.0, 'z': -315.0, 'pier': None}
 ROADS.append({'id': 'kfzqy', 'poly': box(1037.0 - 5, -315.0 - 8, 1037.0 + 5, -315.0 + 3), 'plaza': True})
+# 亭口正前方 8 m 那棵凤坂河岸树（#266，出站第一眼就是树干、亭前看亭也被树干挡）打 gone（下标保留），亭口前留一片空岸（同罗汉山 B）
+_GONE_QY = [i for i, t_ in enumerate(TREES) if t_[5] == 'fb' and math.hypot(t_[0] - 1037.0, t_[1] - (-315.0 + 0.7)) < 9.0]
+for i in _GONE_QY: TREES[i][5] = 'gone'
+print('前屿 B gone trees', _GONE_QY)
 DATA = {
   'id': 'e', 'K': K, 'Kgm': K_GM, 'WY': WY,
   'rivers': {k: {'zh': NAME[k][0], 'en': NAME[k][1], 'hw': HW[k], 'band': BAND[k], 'p': [v for x, z in CL[k].coords for v in (r2(x), r2(z))]} for k in CL},

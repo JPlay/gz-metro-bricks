@@ -1462,35 +1462,40 @@ async def run_qy(pg):
     ok('fzqy:kiosk on the 凤坂河 east bank just north of 福马路桥 (B, no pier)', K['n'] == 'B' and K['pier'] is None and K['x'] > b1['x'] and 0 < K['z'] - b1['z'] < 30, {'K': K, 'fb1': [b1['x'], b1['z']]})
     R['perf']['q:kiosk:fzqy'] = await sample4(pg, 'q:kiosk:fzqy')
     end = lambda b, sd, ex_=3.0: (b['x'] + sd * b['n'][0] * (b['half'] + ex_), b['z'] + sd * b['n'][1] * (b['half'] + ex_))   # sd=+1 西头 / -1 东头（n 朝西）
-    # 出口照：亭口朝 +z（顺东岸往上游）。出亭口 2.5 m、再往北 5 m（第三人称相机离开亭檐），朝西北看河面和对岸
+    # 出口照：亭口朝 +z（顺东岸往上游）。出亭口 2.5 m、再往北 3 m（第三人称相机离开亭檐），朝西北看河湾和对岸
     s0 = await st(pg); await legs(pg, [[s0['pos'][0], s0['pos'][2] + 2.5], await W(pg, *QY_CAM['exit'][0])], False)
     if OUT:
         await look(pg, *(await W(pg, *QY_CAM['exit'][1])), 0.04); await shot(pg, 'q_qy_exit_B_out')
     R['perf']['q:exitOut'] = await sample4(pg, 'q:exitOut')
+    # 亭北 15 m 的岸边回头看：左边亭、右边凤坂河、远处福马路桥
+    await legs(pg, [await W(pg, *QY_CAM['north'][0])], False)
+    if OUT:
+        await look(pg, *(await W(pg, *QY_CAM['north'][1])), 0.03); await shot(pg, 'q_qy_kiosk_river_fumalu_bridge')
+    R['perf']['q:north'] = await sample4(pg, 'q:north')
     # 过福马路桥到西岸
     await pg.evaluate('window.__odo.d = 0')
     e1 = await W(pg, *end(b1, -1)); w1 = await W(pg, *end(b1, 1))
     okb = await go(pg, *e1, '前屿 B → 福马路桥东头') and await legs(pg, [await W(pg, b1['x'], b1['z']), w1], True)
     R['qyWalk'] = {'fb1': round(await pg.evaluate('window.__odo.d'), 1)}
     ok('fzqy:walk B kiosk → over 福马路桥 to the west bank (≤ 120 m)', okb and await near(pg, *w1, 2.0) and R['qyWalk']['fb1'] <= 120, {'odo': R['qyWalk']['fb1'], 'pos': (await st(pg))['pos']})
-    if OUT:
-        await legs(pg, [await W(pg, *QY_CAM['west'][0])], False); await look(pg, *(await W(pg, *QY_CAM['west'][1])), 0.04); await shot(pg, 'q_qy_kiosk_from_west_bank')
-    R['perf']['q:westBank'] = await sample4(pg, 'q:westBank')
+    R['perf']['q:fb1West'] = await sample4(pg, 'q:fb1West')
     # 西岸往南到前屿西路桥，过桥回东岸
     await pg.evaluate('window.__odo.d = 0')
     w2 = await W(pg, *end(b2, 1)); e2 = await W(pg, *end(b2, -1))
-    okc = await go(pg, *w2, '福马路桥西头 → 前屿西路桥西头')
-    if OUT:
-        await look(pg, *(await W(pg, *QY_CAM['fb2'][1])), 0.04); await shot(pg, 'q_qy_qianyu_west_rd_bridge')
-    R['perf']['q:fb2West'] = await sample4(pg, 'q:fb2West')
-    okc = okc and await legs(pg, [await W(pg, b2['x'], b2['z']), e2], True); R['qyWalk']['fb2'] = round(await pg.evaluate('window.__odo.d'), 1)
+    okc = await go(pg, *w2, '福马路桥西头 → 前屿西路桥西头') and await legs(pg, [await W(pg, b2['x'], b2['z']), e2], True)
+    R['qyWalk']['fb2'] = round(await pg.evaluate('window.__odo.d'), 1)
     ok('fzqy:walk west bank south → over 前屿西路桥 back to the east bank', okc and await near(pg, *e2, 2.0), {'odo': R['qyWalk']['fb2'], 'pos': (await st(pg))['pos']})
-    # 东岸往北走回 B 亭，半路回头看亭
+    # 东岸往北 35 m，回头看前屿西路桥
     await pg.evaluate('window.__odo.d = 0')
-    okv = await go(pg, *(await W(pg, *QY_CAM['east'][0])), '前屿西路桥东头 → 东岸看亭')
+    okv = await go(pg, *(await W(pg, *QY_CAM['fb2'][0])), '前屿西路桥东头 → 东岸桥北')
     if OUT:
-        await look(pg, *(await W(pg, *QY_CAM['east'][1])), 0.05); await shot(pg, 'q_qy_kiosk_from_east_bank')
-    R['perf']['q:eastBank'] = await sample4(pg, 'q:eastBank')
+        await look(pg, *(await W(pg, *QY_CAM['fb2'][1])), -0.02); await shot(pg, 'q_qy_qianyu_west_rd_bridge')
+    R['perf']['q:fb2'] = await sample4(pg, 'q:fb2')
+    # 东岸往北走到福马路南侧，隔路看亭
+    okv = okv and await go(pg, *(await W(pg, *QY_CAM['south'][0])), '东岸 → 福马路南侧看亭')
+    if OUT:
+        await look(pg, *(await W(pg, *QY_CAM['south'][1])), 0.04); await shot(pg, 'q_qy_kiosk_from_fumalu_south')
+    R['perf']['q:south'] = await sample4(pg, 'q:south')
     okk, s_, m = await enter_kiosk(pg, D, 'fzqy'); R['qyWalk']['back'] = round(await pg.evaluate('window.__odo.d'), 1)
     ok('fzqy:walk the east bank back into B kiosk → station', okv and okk, [s_['pos'], m])
     await asyncio.sleep(0.5); await restore_check(pg, 'fzqy:B')
@@ -1509,7 +1514,7 @@ async def run_qy(pg):
     okk, s_, m = await enter_kiosk(pg, D, 'fzqy'); ok('fzqy:B:walk in again (ends in station)', okk, [s_['pos'], m])
     await restore_check(pg, 'fzqy:B2')
 # 前屿 测试机位（[站位, 看向]，游戏 e 网坐标；复核见 /workspace/fzriver/qy/vp*.py）
-QY_CAM = {'exit': [(1039.0, -307.0), (1012.0, -262.0)], 'west': [(992.0, -322.0), (1037.0, -318.0)], 'fb2': [(986.0, -440.0), (1003.3, -445.4)], 'east': [(1038.0, -340.0), (1037.0, -318.0)]}
+QY_CAM = {'exit': [(1037.5, -308.0), (1012.0, -268.0)], 'north': [(1036.0, -300.0), (1018.0, -334.0)], 'fb2': [(1018.5, -412.0), (1007.0, -447.0)], 'south': [(1030.0, -347.0), (1037.0, -316.0)]}
 
 async def run_lhs(pg):
     """罗汉山 B（南口，厦坊路玄南岭路口南侧）：1 号线站台 → 楼梯 → 站厅（出入口信息牌 A1 / A3 / B / C1 / C2 + B 出口牌）→ B 出口通道 →
