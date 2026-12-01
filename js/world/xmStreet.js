@@ -136,7 +136,15 @@ export class XmStreet {
   setCols(on) { this._colWant = !!on; this.setMode(this.mode || 'off', this.mouthKey); }
   /** 街区环境（雾 / 夜景）：'full' = 人在街上；'sky' = 人在地下但街区是当前出口（只切夜空）；'off' = 预载 / 别的出口 */
   setEnv(mode) { this.env = mode; }
-  dispose() { for (const a of this.mouthSigns || []) a.dispose(); this.mouthSigns = null; if (this.inside) { this.inside.dispose(); this.inside = null; } if (this.atlas) this.atlas.dispose(); this.kit.root.getChildMeshes(false).forEach(m => m.dispose()); this.kit.root.dispose(); }
+  dispose() {
+    // mouthRoot 是和 kit.root 平级的节点（不是 root 的子节点）：只拆 root 会把亭口周围那一份拷贝留在场景里，
+    // 换河网 / 换站以后还会画在旧亭原点上（和新建的站叠在 5010），夜里西门 / 换对齐到鳌峰洲会多出十几次 draw。
+    try { this.setMode('off'); if (this.setEnv) this.setEnv('off'); } catch (e) { /* already torn down */ }
+    for (const a of this.mouthSigns || []) a.dispose(); this.mouthSigns = null;
+    if (this.inside) { this.inside.dispose(); this.inside = null; }
+    if (this.atlas) { this.atlas.dispose(); this.atlas = null; }
+    if (this.kit) { this.kit.dispose(); this.kit = null; }
+  }
   /** 回到出口亭（往里走）→ 回车站 */
   /** 无缝出口：亭子里是敞开的楼梯井，人自己走下去（XmMetro 按高度切回车站一侧），不再有“走进亭子就回站”的触发 */
   wantsBack() { return false; }

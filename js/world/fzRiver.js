@@ -2398,8 +2398,12 @@ export class FzRiverStreet extends XmStreet {
     if (gn.g6day) { const Z = (FZR.a6b && FZR.a6b.zone) || FZR.a6.zone, on = !this.nightLod && p.x > Z[0] - 40 && p.x < Z[2] + 40 && p.z > Z[1] - 40 && p.z < Z[3] + 40; if (force || gn.g6day.isEnabled(false) !== on) gn.g6day.setEnabled(on); }   // 6A/6B 白天组：只白天 + 人在湖前一带
     if (gn.g7day) { const Z = FZR.a7a.zone, on = !this.nightLod && p.x > Z[0] - 20 && p.x < Z[2] + 20 && p.z > Z[1] - 40 && p.z < Z[3] + 40; if (force || gn.g7day.isEnabled(false) !== on) gn.g7day.setEnabled(on); }   // 7A 白天组：只白天 + 人在洋下河一带
     if (gn.g2day) { const on = !this.nightLod && p.z < FZR.c2.z0 + 80; if (force || gn.g2day.isEnabled(false) !== on) gn.g2day.setEnabled(on); }   // 2C 白天组：只白天 + 人在白马河下段 / 彬德一带
-    if (FZR.a8a && FZR.a8a.clip) {   // 8A 南半湖夜里：贴地假 AO（shade）月光下本就看不出，关掉抵夜灯网格那一 draw；6B 那两张远栏杆也关（入湖口一带每个朝向夜 ≤ 白天）；离开 8A / 白天原样
-      const C = FZR.a8a.clip, off = !!NL && p.x > C[0] && p.x < C[2] && p.z > C[1] && p.z < C[3];
+    // 夜灯网格多 1 draw：夜里关掉贴地假 AO（shade，月光下看不出）抵掉，保持夜 ≤ 白天。8A 南半湖原有；西门 B/C（西湖牌楼 / 白马河）同样 +1。
+    const xmK = this.net === 'a' && [KIOSKS.fzxm_B, KIOSKS.fzxm].filter(Boolean);
+    const nearXm = xmK && xmK.some(K => Math.hypot(p.x - K.x, p.z - K.z) < 90);
+    const in8A = FZR.a8a && FZR.a8a.clip && p.x > FZR.a8a.clip[0] && p.x < FZR.a8a.clip[2] && p.z > FZR.a8a.clip[1] && p.z < FZR.a8a.clip[3];
+    if (in8A || nearXm || this._shadeOff) {   // this._shadeOff：离开区域时也要走一遍，把 shade 开回去
+      const off = !!NL && !!(in8A || nearXm);
       if (!this._shadeM) this._shadeM = this.scene.meshes.filter(m => m.name === 'shade' && m.parent && /^fzStreet/.test(m.parent.name));
       if (!this._a6bM) this._a6bM = (this.kit.meshes || []).filter(m => m.metadata && m.metadata.a6bRail);   // 6B 栏杆两张（常驻激活，离 8A 九百多米，夜里本来就看不见）
       if (force || this._shadeOff !== off) { this._shadeOff = off; for (const m of this._shadeM) m.isVisible = !off; for (const m of this._a6bM) m.isVisible = !off; }

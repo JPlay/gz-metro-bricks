@@ -264,7 +264,7 @@ export class XmMetro {
     const exits = this.S.streetAt(code) ? exitList(this.N.EXITS[code]) : [];
     const ports = exits.map(e => ({ ex: e, O: kioskOrigin(this.N, e), skey: (this.S.streetKey || XM_SVC.streetKey)(code, e), street: null }));
     // 能接着用的街区（同一个 key：福州内河同一片河网），其余先拆（内河换网要先拆旧的，河网数据是全局活绑定）
-    const reuse = new Map(); for (const [st, key] of old) { if (key && ports.some(P => P.skey === key) && !reuse.has(key)) reuse.set(key, st); else { try { st.dispose(); } catch (e) { console.warn('street dispose', e); } } }
+    const reuse = new Map(); for (const [st, key] of old) { if (key && ports.some(P => P.skey === key) && !reuse.has(key)) reuse.set(key, st); else { try { st.setMode && st.setMode('off'); st.setEnv && st.setEnv('off'); st.dispose(); } catch (e) { console.warn('street dispose', e); } } }
     for (const P of ports) {
       let st = reuse.get(P.skey) || (ports.find(q => q !== P && q.skey === P.skey && q.street) || {}).street;
       if (!st) { st = this.S.street(this.scene, code, P.ex, P.O); st.skey = P.skey; st.setCols(false); st.setMode('off'); st.setEnv('off'); }
