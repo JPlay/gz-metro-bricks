@@ -1202,6 +1202,17 @@ ROADS.append({'id': 'kfzlhs', 'poly': box(320.0 - 5, 1019.0 - 8, 320.0 + 5, 1019
 _GONE_LHS = [i for i, t_ in enumerate(TREES) if t_[5] == 'lake' and math.hypot(t_[0] - 320.0, t_[1] - 1019.7) < 8.5]
 for i in _GONE_LHS: TREES[i][5] = 'gone'
 print('罗汉山 B gone trees', _GONE_LHS)
+# 前屿 B（西北角，福马路与前横路路口西北侧；百度百科引官网 2023-09「B 口：福州第二十中学、福马商业广场」、中文维基、本地宝 2023-08）→ 凤坂河东岸、
+#   福马路桥（fb1）北头。真实站 (5108, −1485) 在福马路桥以东约 615 m（福马路一路往西就到凤坂河）；1:4 后约 150 m，亭直接放到河边（同斗门 C / 光明港 D /
+#   鳌峰洲 A / 罗汉山 B：出站就到水边）。西北角 B 在福马路北侧 → 亭放在桥北头东岸，亭背靠福马路（南），亭口朝 +z 顺东岸往上游看，河在左手。
+#   福马路以南东岸一路是楼（亭塞不下，西南角 F 只能压到福马路路面上），所以选 B 不选 F。放在最后才登记（理由同罗汉山）。亭整个落在已建岸地里，
+#   亭身离水面 5.0 m、离楼 9.7 m、离树 5.3 m、离福马路路面 2.3 m（tools: /workspace/fzriver/qy/candq.py）。
+KIOSK['fzqy'] = {'code': 'fzqy', 'n': 'B', 'x': 1037.0, 'z': -315.0, 'pier': None}
+ROADS.append({'id': 'kfzqy', 'poly': box(1037.0 - 5, -315.0 - 8, 1037.0 + 5, -315.0 + 3), 'plaza': True})
+# 亭口正前方 8 m 那棵凤坂河岸树（#266，出站第一眼就是树干、亭前看亭也被树干挡）打 gone（下标保留），亭口前留一片空岸（同罗汉山 B）
+_GONE_QY = [i for i, t_ in enumerate(TREES) if t_[5] == 'fb' and math.hypot(t_[0] - 1037.0, t_[1] - (-315.0 + 0.7)) < 9.0]
+for i in _GONE_QY: TREES[i][5] = 'gone'
+print('前屿 B gone trees', _GONE_QY)
 DATA = {
   'id': 'e', 'K': K, 'Kgm': K_GM, 'WY': WY,
   'rivers': {k: {'zh': NAME[k][0], 'en': NAME[k][1], 'hw': HW[k], 'band': BAND[k], 'p': [v for x, z in CL[k].coords for v in (r2(x), r2(z))]} for k in CL},

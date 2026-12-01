@@ -1,6 +1,6 @@
 # 站厅性能（确定性）：同一个机位、固定列车状态（全部不在站 / 全部停站开门），4 个正交朝向峰值，每个状态重复采样 N 次；
 # 另外采一段「列车照常跑」的实况，说明以前 q:concourse 的波动来自列车。只用来量，不改产品。
-# 用法：python tests/e2e/fz_hall_perf.py <base-url> <out.json> [afz,gmg,lhs]   （FZQS='&t=day' / '&t=night'）
+# 用法：python tests/e2e/fz_hall_perf.py <base-url> <out.json> [afz,gmg,lhs,qy]   （FZQS='&t=day' / '&t=night'）
 import asyncio, sys, os, json, time
 BASE = sys.argv[1]; OUTJ = sys.argv[2]; WHICH = (sys.argv[3] if len(sys.argv) > 3 else 'afz,gmg').split(',')
 sys.argv = [sys.argv[0], BASE, '-', 'q_afz']
@@ -61,7 +61,7 @@ async def main():
         await pg.evaluate("""(() => { const g=__game; g.east.ensure(); g.east.side='fz'; g.east.cur={st:g.station, loc:'fzmetro', area:'metro'}; g.station.kit.root.setEnabled(false); g.fzMetro.enterFromRailway(g.player); })()""")
         await asyncio.sleep(1.5)
         await pg.evaluate("window.__fzNavRes = 0.35")
-        for key, code in (('afz', 'fzafz'), ('gmg', 'fzgmg'), ('lhs', 'fzlhs')):
+        for key, code in (('afz', 'fzafz'), ('gmg', 'fzgmg'), ('lhs', 'fzlhs'), ('qy', 'fzqy')):
             if key not in WHICH: continue
             await to_concourse(pg, code); await measure(pg, f'{key}:fresh')
             await to_concourse(pg, code)

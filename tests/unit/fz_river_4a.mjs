@@ -72,7 +72,7 @@ ok('g2day skips tileCull (stable day count)', /g2day\.getChildMeshes\(\)/.test(f
 { const O = JSON.parse(execSync('git show 7b0e148:js/data/fz-river-data-e.js', { maxBuffer: 1 << 26 }).toString().replace(/^[^]*?export const FZR_E = /, '').replace(/;\s*$/, ''));
   const NE = JSON.parse(fs.readFileSync(new URL('../../js/data/fz-river-data-e.js', import.meta.url), 'utf8').replace(/^[^]*?export const FZR_E = /, '').replace(/;\s*$/, ''));
   const pre = (a, b) => J(b.slice(0, a.length)) === J(a);
-  ok('unchanged: id/K/Kgm/WY/cell/lakeFar/lakeShore/steps/kiosks/sfqx/spacing/route/routes/a3/b3/piers', ['id', 'K', 'Kgm', 'WY', 'cell', 'lakeFar', 'lakeShore', 'steps', 'kiosks', 'sfqx', 'spacing', 'route', 'routes', 'a3', 'b3', 'piers'].every(k => J(O[k]) === J(k === 'kiosks' ? (({ fzafz, fzlhs, ...o }) => o)(NE[k]) : NE[k])), ['id', 'K', 'Kgm', 'WY', 'cell', 'lakeFar', 'lakeShore', 'steps', 'kiosks', 'sfqx', 'spacing', 'route', 'routes', 'a3', 'b3', 'piers'].filter(k => J(O[k]) !== J(NE[k])));
+  ok('unchanged: id/K/Kgm/WY/cell/lakeFar/lakeShore/steps/kiosks/sfqx/spacing/route/routes/a3/b3/piers', ['id', 'K', 'Kgm', 'WY', 'cell', 'lakeFar', 'lakeShore', 'steps', 'kiosks', 'sfqx', 'spacing', 'route', 'routes', 'a3', 'b3', 'piers'].every(k => J(O[k]) === J(k === 'kiosks' ? (({ fzafz, fzlhs, fzqy, ...o }) => o)(NE[k]) : NE[k])), ['id', 'K', 'Kgm', 'WY', 'cell', 'lakeFar', 'lakeShore', 'steps', 'kiosks', 'sfqx', 'spacing', 'route', 'routes', 'a3', 'b3', 'piers'].filter(k => J(O[k]) !== J(NE[k])));
   ok('ja / gm / jn / fb rivers identical (gw is new)', J(O.rivers.ja) === J(NE.rivers.ja) && J(O.rivers.gm) === J(NE.rivers.gm) && J(O.rivers.jn) === J(NE.rivers.jn) && J(O.rivers.fb) === J(NE.rivers.fb) && !O.rivers.gw && NE.rivers.gw);
   ok('bridges / roads / dry: old entries an exact prefix (4A appended 六一中路)', ['bridges', 'roads', 'dry'].every(k => pre(O[k], NE[k])));
   const A6 = F.a6 || {};
@@ -82,7 +82,8 @@ ok('g2day skips tileCull (stable day count)', /g2day\.getChildMeshes\(\)/.test(f
   ok(`old houses unchanged except 4A / 5 / 6A gone flags`, !hc.length || hc.every(i => (g4.has(i) && NE.houses[i].gone === '4A') || (g5.has(i) && NE.houses[i].gone === '5') || (g6.has(i) && NE.houses[i].gone === '6A')), hc);
   // 罗汉山 B 亭口两侧 2 棵湖边柳树只打 gone（亭口 8.5 m 内），同 4A / 5 / 6A 规矩，不算「旧树变了」
   const KL = (NE.kiosks || {}).fzlhs, lhsGone = i => KL && NE.trees[i][5] === 'gone' && Math.hypot(NE.trees[i][0] - KL.x, NE.trees[i][1] - (KL.z + 0.7)) < 8.5;
-  const tc = O.trees.map((t, i) => J(t) !== J(NE.trees[i]) ? i : -1).filter(i => i >= 0 && !lhsGone(i));
+  const KQ = (NE.kiosks || {}).fzqy, qyGone = i => KQ && NE.trees[i][5] === 'gone' && Math.hypot(NE.trees[i][0] - KQ.x, NE.trees[i][1] - (KQ.z + 0.7)) < 9;
+  const tc = O.trees.map((t, i) => J(t) !== J(NE.trees[i]) ? i : -1).filter(i => i >= 0 && !lhsGone(i) && !qyGone(i));
   const t4 = new Set(A4.gone.trees || []), t5 = new Set(A5.gone && A5.gone.trees || []), t6 = new Set(A6.gone && A6.gone.trees || []);
   ok(`old trees unchanged except 4A / 5 / 6A gone flags`, !tc.length || tc.every(i => (t4.has(i) || t5.has(i) || t6.has(i)) && NE.trees[i][5] === 'gone'), tc);
   const near = (k) => { const [cx, cz] = k.split(',').map(Number), x = (cx + 0.5) * NE.cell, z = (cz + 0.5) * NE.cell; const in6 = A6.zone && x > A6.zone[0] - 40 && x < A6.zone[2] + 40 && z > A6.zone[1] - 40 && z < A6.zone[3] + 40; return in6 || RV.gw.line.project(x, z).d < NE.cell * 0.75 + 40 || Math.hypot(x - A4.gate.x, z - A4.gate.z) < 80 || Math.hypot(x - A4.yz.c[0], z - A4.yz.c[1]) < 50 || (RV.yz && RV.yz.line.project(x, z).d < NE.cell * 0.75 + 50) || (F.a5 && Math.hypot(x - F.a5.gate.x, z - F.a5.gate.z) < 220); };
