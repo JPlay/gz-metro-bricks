@@ -229,7 +229,7 @@ export class FzRiverStreet extends XmStreet {
       const a7cz = (FZR.a7c && FZR.a7c.zone) || (FZR.a7b && FZR.a7b.zone);
       const inA7CZ = (x, z) => !!a7cz && x > a7cz[0] && x < a7cz[2] && z > a7cz[1] && z < a7cz[3];
       let skirt = FZR.skirt;
-      if (bz || az || a7z || a7cz) {   // 3B / 5 / 7A / 7C：可走范围外一圈用岸地同款铺地，不要发白的空地
+      if (bz || a5z || a7z || a7cz) {   // 3B / 5 / 7A / 7C：可走范围外一圈用岸地同款铺地，不要发白的空地
         const P = FZR.skirt.p, I = FZR.skirt.i, Ia = [], Ib = [];
         const c8 = FZR.a8a && FZR.a8a.clip, in8 = (x, z) => !!c8 && x > c8[0] - 70 && x < c8[2] + 70 && z > c8[1] - 20 && z < c8[3] + 70;   // 8A：范围外一圈画草地（对岸不发白）
         const hitP = (x, z) => !in8(x, z) && (inBZ(x, z) || inA5Z(x, z) || inA6Z(x, z) || inA7Z(x, z) || inA7CZ(x, z));
