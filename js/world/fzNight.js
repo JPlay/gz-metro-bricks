@@ -73,10 +73,20 @@ export class FzNight {
       }
     }
     // mouth 子集（独立克隆材质）：地下顺楼梯往上看到的亭子 / 近处街景，夜里也压暗（不影响共用材质）
+    // 亭口侧玻璃是半透明（alpha < 1），原先被跳过，sky 档上楼抬头会看到一块亮白浅蓝，和夜空跳；glass 也压暗 + 减环境反射
     if (want.mouth !== ap.mouth) {
       ap.mouth = want.mouth; const mm = S.kit.mouthMatList || [];
-      if (want.mouth) { this.savedMouth = mm.map(t => [t, t.albedoColor ? t.albedoColor.clone() : null, t.emissiveColor ? t.emissiveColor.clone() : null]); for (const [t] of this.savedMouth) { if (t.name.includes('glow')) { if (t.emissiveColor) t.emissiveColor = new B.Color3(...NIGHT.glow); } else if (t.albedoColor && !t.albedoTexture && !(t.alpha < 1)) { const k = this.tintOf({ name: t.name.replace(/^mouth-/, '') }); t.albedoColor = new B.Color3(k[0], k[1], k[2]); } } }
-      else { for (const [t, a, e] of this.savedMouth || []) { if (a) t.albedoColor = a; if (e) t.emissiveColor = e; } this.savedMouth = null; }
+      if (want.mouth) {
+        this.savedMouth = mm.map(t => [t, t.albedoColor ? t.albedoColor.clone() : null, t.emissiveColor ? t.emissiveColor.clone() : null, t.environmentIntensity]);
+        for (const [t] of this.savedMouth) {
+          const base = t.name.replace(/^mouth-/, '');
+          if (t.name.includes('glow')) { if (t.emissiveColor) t.emissiveColor = new B.Color3(...NIGHT.glow); }
+          else if (t.albedoColor && !t.albedoTexture && (base === 'glass' || !(t.alpha < 1))) {
+            const k = this.tintOf({ name: base }); t.albedoColor = new B.Color3(k[0], k[1], k[2]);
+            if (base === 'glass' && t.environmentIntensity !== undefined) t.environmentIntensity = NIGHT.glassEnv;
+          }
+        }
+      } else { for (const [t, a, e, env] of this.savedMouth || []) { if (a) t.albedoColor = a; if (e) t.emissiveColor = e; if (env !== undefined && t.environmentIntensity !== undefined) t.environmentIntensity = env; } this.savedMouth = null; }
     }
   }
   /** 离开河网：先还原白天，再释放夜里建的贴图 / 网格 / 材质 */

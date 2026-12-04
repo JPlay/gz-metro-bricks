@@ -2,6 +2,8 @@
 import { clipGeo, splitBox } from '../../js/world/clipHole.js';
 import { FZ_EXITS } from '../../js/data/fz-exits.js';
 import { XM_PLAIN_EXITS } from '../../js/data/xm-exits.js';
+import { NIGHT } from '../../js/game/night.js';
+import { readFileSync } from 'node:fs';
 const fails = [];
 function ok(n, v, info) { console.log(`${v ? 'PASS' : 'FAIL'} ${n}${!v && info !== undefined ? ' ' + JSON.stringify(info) : ''}`); if (!v) fails.push(n); }
 // ---- clipGeo：10×10 地面一块（两个三角形）挖掉中间 2×4 的洞
@@ -46,5 +48,11 @@ for (const [code, e] of Object.entries(FZ_EXITS)) {
 }
 ok('fz 南门兜 G1 (x 10) + B (x −2)', (() => { const L = lanesOf(FZ_EXITS.fznmd); return L.length === 2 && L.some(x => x.n === 'G1' && x.x === 10) && L.some(x => x.n === 'B' && x.x === -2); })(), lanesOf(FZ_EXITS.fznmd).map(x => [x.n, x.x]));
 for (const [code, e] of Object.entries(XM_PLAIN_EXITS)) ok(`xm ${code}: lane clear of platform stairwell`, e.x - HW - WT > SW[1] + 0.3, e.x);
+// ---- 夜景 sky 档：亭口玻璃要压暗（克隆材质，不加权，白天 / 街上共用玻璃不动）
+ok('NIGHT.tint.glass is a dark blue, darker than daytime glass albedo', Array.isArray(NIGHT.tint.glass) && NIGHT.tint.glass[0] < 0.3 && NIGHT.tint.glass[2] > NIGHT.tint.glass[0]);
+ok('NIGHT.glassEnv is reduced so mouth glass does not pick up a bright IBL', NIGHT.glassEnv > 0 && NIGHT.glassEnv < 0.5);
+const srcNight = readFileSync(new URL('../../js/world/fzNight.js', import.meta.url), 'utf8');
+ok('fzNight mouth path tints glass (alpha < 1 was previously skipped)', srcNight.includes("base === 'glass'") && srcNight.includes('NIGHT.glassEnv'));
+
 console.log(fails.length ? `\n${fails.length} FAIL` : '\nALL PASS');
 process.exit(fails.length ? 1 : 0);

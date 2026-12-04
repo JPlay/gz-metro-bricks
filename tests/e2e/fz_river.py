@@ -1531,8 +1531,9 @@ async def run_lhs(pg):
     B3 = await pg.evaluate("(async () => { const M = await import('/js/data/fz-river.js'); const b = M.FZR.b3; return { c: b.lake.c, ting: b.ting, sign: b.signs.find(s => s.id === 'qth') }; })()")
     ok('fzlhs:kiosk on the south shore east part of 琴亭湖, mouth to the lake (B, no pier)', K['n'] == 'B' and K['pier'] is None and K['x'] > B3['c'][0] + 80 and K['z'] < B3['c'][1], {'K': K, 'lake': B3['c']})
     R['perf']['q:kiosk:fzlhs'] = await sample4(pg, 'q:kiosk:fzlhs')
-    # 出口照：亭口朝 +z 正对湖。出亭口 2.5 m、再沿岸往东 7 m（第三人称相机离开亭檐，亭子在画面左外），朝北偏西看湖面和北岸
-    s0 = await st(pg); await legs(pg, [[s0['pos'][0], s0['pos'][2] + 2.5], await W(pg, K['x'] + 7, K['z'] + 4.5)], False)
+    # 出口照：亭口朝 +z 正对湖。沿岸往东 7 m、再往亭外 0.5 m（第三人称相机离开亭檐，亭子在画面左外），朝北偏西看湖面和北岸
+    # 原先路点 [K.x+7, K.z+4.5]（世界约 5017, 9.6）若先沿亭口中线往外走 2.5 m，会蹭到亭口唇（5010, 9.86）；先往东再往外 0.5 m，第一次就能走干净
+    await st(pg); await legs(pg, [await W(pg, K['x'] + 7, K['z'] + 3.2), await W(pg, K['x'] + 7, K['z'] + 5.0)], False)
     if OUT:
         await look(pg, *(await W(pg, K['x'] - 25, K['z'] + 91)), 0.04); await shot(pg, 'q_lhs_exit_B_out')
     # 沿北岸走到琴亭（亭前湖边那一侧）
