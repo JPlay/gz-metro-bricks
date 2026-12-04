@@ -174,13 +174,20 @@ export async function start() {
     const sub = mapEl.querySelector('.ttl small'); if (sub) sub.textContent = cm && cm.net === 'fz' ? fzLineList() : cm ? xmLineList() : gzSub;
     mapPZ.reset(); hideCard();
   };
-  const openMap = () => { drawMap(); mapEl.classList.remove('out'); mapEl.hidden = false; G.mapOpen = true; Audio.blip && Audio.blip('tap'); };
+  const askEl = document.getElementById('restartAsk');
+  const hideRestartAsk = () => { if (askEl) askEl.hidden = true; };
+  const setMapBtn = open => {
+    const b = document.getElementById('bMap');
+    if (open) { hud.setBtn('bMap', true, 'close', '关闭'); if (b) b.setAttribute('aria-label', '关闭线路图'); }
+    else { hud.setBtn('bMap', false, 'map', '地图'); if (b) b.setAttribute('aria-label', '线路图'); }
+  };
+  const openMap = () => { drawMap(); mapEl.classList.remove('out'); mapEl.hidden = false; G.mapOpen = true; document.body.classList.add('map-open'); setMapBtn(true); Audio.blip && Audio.blip('tap'); };
   window.addEventListener('resize', () => { if (G.mapOpen && G.mapPortrait !== (innerHeight > innerWidth)) drawMap(); });
-  const closeMap = () => { if (!G.mapOpen) return; G.mapOpen = false; mapEl.classList.add('out'); setTimeout(() => { if (!G.mapOpen) mapEl.hidden = true; }, 200); };
+  const closeMap = () => { if (!G.mapOpen) return; G.mapOpen = false; hideRestartAsk(); document.body.classList.remove('map-open'); setMapBtn(false); mapEl.classList.add('out'); setTimeout(() => { if (!G.mapOpen) mapEl.hidden = true; }, 200); };
   pressable(document.getElementById('bMap'), () => G.mapOpen ? closeMap() : openMap());
   mapEl.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target.closest('.x') || e.target === mapEl) { e.preventDefault(); closeMap(); } });
   ['pointermove', 'pointerup', 'click', 'touchstart'].forEach(t => mapEl.addEventListener(t, e => e.stopPropagation()));
-  window.addEventListener('keydown', e => { if (e.code === 'Escape') closeMap(); });
+  window.addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (askEl && !askEl.hidden) { e.preventDefault(); hideRestartAsk(); return; } closeMap(); });
   pressable(document.getElementById('bView'), toggleView);
   pressable(document.getElementById('bMute'), toggleMute);
   pressable(document.getElementById('bJump'), () => { input.jumpQueued = true; });
@@ -422,10 +429,17 @@ export async function start() {
   // 自动存档（5 秒 / 切后台 / 关页面）；测试 URL（?start=）也存，方便 e2e 验证
   const saveCtx = { player, G, metro, xmMetro: () => xmMetro, fzMetro: () => fzMetro, east: () => east, hotel: () => hotel, clan: () => clan, brother: () => brother, off: () => !!G.noSave };
   installAutosave(saveCtx);
-  // 地图面板里唯一的「回到起点」：清存档、重新开局
-  { const hd = mapEl.querySelector('header'), b = document.createElement('button'); b.className = 'restart'; b.textContent = '回到起点'; b.setAttribute('aria-label', '回到起点');
-    hd.insertBefore(b, hd.querySelector('.x'));
-    pressable(b, () => { G.noSave = true; clearSave(); location.reload(); }); }
+  // 「回到起点」在线路图左下角：先弹出确认，第一次点击不会清存档
+  { const b = mapEl.querySelector('.restart');
+    const showRestartAsk = () => { if (!askEl) return; askEl.hidden = false; const c = askEl.querySelector('.cancel'); if (c) c.focus(); Audio.blip && Audio.blip('tap'); };
+    if (b) pressable(b, showRestartAsk);
+    if (askEl) {
+      pressable(askEl.querySelector('.cancel'), hideRestartAsk);
+      pressable(askEl.querySelector('.doit'), () => { G.noSave = true; clearSave(); location.reload(); });
+      askEl.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === askEl) { e.preventDefault(); hideRestartAsk(); } });
+      ['pointermove', 'pointerup', 'click', 'touchstart'].forEach(t => askEl.addEventListener(t, e => e.stopPropagation()));
+    }
+  }
   window.__game = {
     state: () => ({
       code: G.code, zone: G.zone.kind, pos: [player.position.x, player.position.y, player.position.z].map(v => +v.toFixed(2)), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3),
