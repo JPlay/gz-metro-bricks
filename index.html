@@ -60,7 +60,16 @@
   <div id="toast" class="glass" hidden></div>
 </div>
 <div id="tvm" hidden></div>
-<div id="netmap" hidden><div class="sheet glass"><header><div class="ttl"><svg class="ico"><use href="#i-map"/></svg><b>线路图</b><small>1 号线 · 2 号线</small></div><button class="x" data-act="close" aria-label="关闭"><svg class="ico"><use href="#i-close"/></svg></button></header><div class="mapbox"></div></div></div>
+<div id="netmap" hidden><div class="sheet glass"><header><div class="ttl"><svg class="ico"><use href="#i-map"/></svg><b>线路图</b><small>1 号线 · 2 号线</small></div><button class="x" data-act="close" aria-label="关闭"><svg class="ico"><use href="#i-close"/></svg></button></header><div class="mapbox"></div><footer class="mapfoot"><button type="button" class="restart" aria-label="回到起点">回到起点</button></footer></div></div>
+<div id="restartAsk" hidden>
+  <div class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="restartAskT">
+    <p id="restartAskT">回到公园前起点？存档会清空</p>
+    <div class="actions">
+      <button type="button" class="cancel" aria-label="取消">取消</button>
+      <button type="button" class="doit" aria-label="回到起点，清空存档">回到起点</button>
+    </div>
+  </div>
+</div>
 <div id="goalCard" hidden><div class="sheet glass"><div class="burst"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><canvas width="192" height="192"></canvas><h2>到达中山纪念堂</h2><small>Sun Yat-sen Memorial Hall</small><div class="fact"></div><button class="ok">好耶！</button></div></div>
 <div id="caption" class="glass dark" hidden><span class="lang"></span><span class="text"></span></div>
 
