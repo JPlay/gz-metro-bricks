@@ -13,13 +13,14 @@ R.useNet('e');
 ok('useNet(e) swaps live bindings', R.NET === 'e' && R.FZR.id === 'e' && R.ROUTE.id === 'B' && R.ROUTE.line.len !== lenA);
 const F = R.FZR;
 // ---- 数据 ----
-ok('two rivers ja/gm (晋安河 / 光明港)', Object.keys(R.RIVERS).join() === 'ja,gm' && R.RIVERS.ja.zh === '晋安河' && R.RIVERS.gm.zh === '光明港');
+ok('two rivers ja/gm (晋安河 / 光明港) first (3B 晋安河北段 jn / 凤坂河 fb appended after them)', Object.keys(R.RIVERS).join() === (F.b3 ? 'ja,gm,jn,fb' : 'ja,gm') && R.RIVERS.ja.zh === '晋安河' && R.RIVERS.gm.zh === '光明港');
 ok('compression 晋安河 1:4, 光明港 1:5 (小美)', F.K === 4 && F.Kgm === 5);
 ok('same water level as 1A', F.WY === -3);
 ok('land + water meshes present', Object.keys(F.land).length > 30 && Object.keys(F.water).length > 30);
 // 晋安河口接光明港：晋安河中线末点在光明港水面里
 { const L = R.RIVERS.ja.line, e = L.at(L.len); ok('晋安河 mouth joins 光明港 water', R.isWater(e.x, e.z) && R.RIVERS.gm.line.project(e.x, e.z).d < 3); }
-ok('13 bridges (OSM, twins merged; 温泉公园步行桥 + 文博路 dropped)', R.BRIDGES.length === 13, R.BRIDGES.map(b => b.name || b.id));
+const B1B = R.BRIDGES.filter(b => !b.a3 && !b.b3);   // 3A 光明港东段的桥（福光南路）、3B 晋安河北段 / 凤坂河的桥不算 1B
+ok('13 bridges (OSM, twins merged; 温泉公园步行桥 + 文博路 dropped)', B1B.length === 13, B1B.map(b => b.name || b.id));
 ok('dropped bridges recorded with reason', F.spacing.dropped.length === 2 && F.spacing.dropped.some(d => d.kind === 'foot') && F.spacing.dropped.some(d => d.name === '文博路') && F.spacing.dropped.every(d => d.why));
 const named = R.BRIDGES.filter(b => b.name).map(b => b.name);
 ok('named bridges 温泉公园路/六一北路/塔头路/国货东路/北光明港路/长乐南路/连江中路/前横南路', ['温泉公园路', '六一北路', '塔头路', '国货东路', '北光明港路', '长乐南路', '连江中路', '前横南路'].every(n => named.includes(n)), named);
@@ -27,7 +28,19 @@ ok('unnamed bridges have no plate (⑧)', R.BRIDGES.filter(b => !b.name).every(b
 ok('no arch bridge on route B (flat bridges only)', R.BRIDGES.every(b => !['arch', 'hump'].includes(b.kind)));
 ok('bridge ids unique', new Set(R.BRIDGES.map(b => b.id)).size === R.BRIDGES.length);
 ok('every bridge spans water', R.BRIDGES.every(b => R.isWater(b.x, b.z)), R.BRIDGES.filter(b => !R.isWater(b.x, b.z)).map(b => b.id));
-const endsLand = b => [-1, 1].every(sg => R.isLand(b.x + b.n[0] * sg * (b.hw + 2.5), b.z + b.n[1] * sg * (b.hw + 2.5)));
+// 两岸可走：在桥面宽度内、刚过桥面（half）的条带上找岸地。不用轴线上 ±(hw+2.5) 单点——hw 是河道半宽，斜岸（8A 福新东路 fx1）会让这个点仍在水里，而桥面两侧其实已经上了岸。
+const endsLand = b => {
+  const t = b.t, n = b.n, halfW = b.w / 2, v0 = (b.half ?? b.hw) + 0.5;
+  return [-1, 1].every(sg => {
+    for (let extra = 0; extra <= 6; extra += 0.5) {
+      const v = sg * (v0 + extra);
+      for (let u = -halfW; u <= halfW + 1e-9; u += 0.5) {
+        if (R.isLand(b.x + n[0] * v + t[0] * u, b.z + n[1] * v + t[1] * u)) return true;
+      }
+    }
+    return false;
+  });
+};
 ok('both bridge ends on land (walkable both ways)', R.BRIDGES.every(endsLand), R.BRIDGES.filter(b => !endsLand(b)).map(b => b.id));
 ok('flat bridge soffit ≥ water + 2.6 m', R.FLAT_SOFFIT - R.WY >= 2.6 - 1e-9);
 let shoreBad = 0; for (const k in R.RIVERS) { const L = R.RIVERS[k].line; for (let s = 5; s < L.len - 5; s += 10) { const a = L.at(s); if (!R.isWater(a.x, a.z)) continue; const sh = R.shoreFor(a.x, a.z); if (!sh || !R.isLand(sh.x, sh.z) || Math.hypot(sh.x - a.x, sh.z - a.z) > 30) shoreBad++; } }
@@ -42,7 +55,7 @@ ok('boat hull stays inside water along whole route', hullOut === 0, hullOut);
 const cr = R.clearanceReport(0.25);
 ok(`canopy never clips a bridge (min clearance ${cr.min.toFixed(3)} ≥ ${R.CLEAR_MIN})`, cr.ok && cr.min >= R.CLEAR_MIN, cr.per);
 { const on = R.BRIDGES.filter(b => { const pr = R.ROUTE.line.project(b.x, b.z); return pr.d < b.hw && pr.s > R.STOPS[0].s && pr.s < R.STOPS[R.STOPS.length - 1].s; }).map(b => b.id);
-  ok(`route passes under every bridge between 温泉公园 and 光明港 (${on.length}; 温泉公园路 is north of the first pier)`, on.length === R.BRIDGES.length - 1 && on.every(id => cr.per[id]), { on, crossed: Object.keys(cr.per) }); }
+  ok(`route passes under every bridge between 温泉公园 and 光明港 (${on.length}; 温泉公园路 is north of the first pier)`, on.length === B1B.length - 1 && on.every(id => cr.per[id]), { on, crossed: Object.keys(cr.per) }); }
 // 船不碰岸：船体外扩 0.3 m 的轮廓也全在水面（或浮码头）上
 let bankTouch = 0; for (let s = 0; s <= R.ROUTE.line.len; s += 0.5) for (const { x, z } of R.hullPts(s, -0.3)) if (!R.isWater(x, z) && !R.isDry(x, z)) { bankTouch++; break; }
 ok('bank clearance ≥ 0.3 m along whole route', bankTouch === 0, bankTouch);
@@ -105,7 +118,7 @@ ok('斗门 C → 温泉公园, 东门 C → 东门停靠点, 光明港 D → 光
 // ---- 报站 ----
 const jobs = fzBoatJobs(), ids = jobs.map(j => j.id);
 ok('B line jobs present (zh + en only)', ['wq', 'fx', 'dmn', 'hk', 'gmg'].every(id => ids.includes(`voice.fz.boat.arrive.${id}${['wq', 'gmg'].includes(id) ? '.end' : ''}.zh`) && ids.includes(`voice.fz.boat.next.${id}.en`)) && ids.includes('voice.fz.boat.b.depart.gmg.zh') && ids.includes('voice.fz.boat.b.depart.wq.en') && ids.every(id => /\.(zh|en)$/.test(id)), ids.filter(i => /b\.|wq|gmg/.test(i)));
-ok('A line ids unchanged', ids.includes('voice.fz.boat.depart.lmh.zh') && ids.includes('voice.fz.boat.depart.xihu.en'));
+ok('A line ids unchanged', ids.includes('voice.fz.boat.depart.smc.zh') && ids.includes('voice.fz.boat.depart.xihu.en'));
 ok('allJobs includes every boat job', (() => { const all = new Set(allJobs().map(j => j.id)); return ids.every(id => all.has(id)); })());
 const dep = fzBoatDepartSegs('gmg', 'fx', 'B'), txt = a => a.map(x => x.text).join(' ');
 ok('B depart: 内河游船B线 + 开往光明港码头 + 下一站 + English', /内河游船B线/.test(txt(dep)) && /光明港码头/.test(txt(dep)) && /福新问渡码头/.test(txt(dep)) && /Line B/.test(txt(dep)) && /Fuxin Wendu Pier/.test(txt(dep)) && dep[0].id === 'voice.fz.boat.b.depart.gmg.zh');
@@ -116,7 +129,7 @@ const tris = T => Object.values(T).reduce((a, c) => a + c.i.length / 3, 0);
 ok(`always-on ground+water tris ≤ 1.6 × 1A (${tris(F.land) + tris(F.water)} vs ${tris(A.land) + tris(A.water)})`, tris(F.land) + tris(F.water) <= 1.6 * (tris(A.land) + tris(A.water)));
 ok(`houses ≤ 1A × 1.3 (${F.houses.length} vs ${A.houses.length})`, F.houses.length <= A.houses.length * 1.3);
 R.useNet('a');
-ok('useNet(a) restores 1A', R.NET === 'a' && R.STOPS.map(s => s.id).join() === 'xihu,xsg,lmh' && R.ROUTE.line.len === lenA);
+ok('useNet(a) restores 1A', R.NET === 'a' && R.STOPS.map(s => s.id).join() === 'xihu,xsg,lmh,smc' && R.ROUTE.line.len === lenA);
 // ---- 河面水汽远景（只在 1B）----
 { const H = RIVER_HAZE.e;
   ok('haze: 1B only, linear 200 → 350 m, far clip left alone (sky dome ~400 m must not be clipped)', H && !RIVER_HAZE.a && H.start === 200 && H.end === 350 && !H.maxZ);
@@ -171,10 +184,11 @@ ok('useNet(a) restores 1A', R.NET === 'a' && R.STOPS.map(s => s.id).join() === '
   R.useNet('e');
   const ann = R.STOPS.map(st => fzBoatArriveSegs(st.id, false, 'B').map(x => x.en || x.text || '').join(' ')).join(' | ');
   ok('announcements use the same English pier names as the signs', R.STOPS.every(st => JSON.stringify(fzBoatArriveSegs(st.id, false, 'B')).includes(st.pier.en)), ann.slice(0, 300));
-  ok('pier stair head: 1 m granite landing + outer rail, solid quay under the stair side, fall-through safety net back to shore', /colStairHead'/.test(fsrc) && /colStairHeadRail/.test(fsrc) && /colQuay/.test(fsrc) && /pl\.vy < -3 && p\.y < WY - 1 && p\.y > -40\) \{ const sh = shoreFor/.test(fsrc));
+  ok('pier stair head: 1 m granite landing + outer rail, solid quay under the stair side, fall-through safety net back to shore', /colDeckFoot'/.test(fsrc) && /colStairHeadRail/.test(fsrc) && /colQuay/.test(fsrc) && /pl\.vy < -3 && p\.y < levelAt\(w\.x, w\.z\) - 1 && p\.y > -40\) \{ const sh = shoreFor/.test(fsrc));
   // 台阶口岸墙缺口：每个码头 a −10.2 … −8.3（|b| ≤ 1）里没有栏杆段（福新问渡原来整段是栏杆，台阶顶上不了岸）
   { const bad = [];
-    for (const P of R.PIERS) { const loc = (x, z) => { const dx = x - P.x, dz = z - P.z; return [dx * P.t[0] + dz * P.t[1], dx * P.n[0] + dz * P.n[1]]; };
+    for (const P of R.PIERS.filter(P => !P.shared)) { const loc = (x, z) =>   // 共用码头的第二个泊位（3A gmgD）没有自己的台阶
+      { const dx = x - P.x, dz = z - P.z; return [dx * P.t[0] + dz * P.t[1], dx * P.n[0] + dz * P.n[1]]; };
       for (const w of R.FZR.wall) { if (w[4] !== 0) continue; for (let k = 1; k < 20; k++) { const t = k / 20, [a, b] = loc(w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t); if (a > -10.15 && a < -8.35 && Math.abs(b) < 0.95) { bad.push(P.id); break; } } } }
     ok('every pier stair mouth (a −10.2…−8.3) is open in the bank railing', bad.length === 0, bad); }
   // 左上角牌：岸上「福州内河」、船上「B线 · 下一站码头」

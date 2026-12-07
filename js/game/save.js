@@ -47,3 +47,22 @@ export function installAutosave(g, every = 5000) {
   window.addEventListener('pagehide', tick);
   return () => clearInterval(id);
 }
+
+/** 开局可选城市（选角台城市卡 / ?city= / 合成存档再走续玩路径） */
+export const START_CITIES = {
+  gz: { city: 'gz', code: 'gyq', line: 1, zh: '广州', station: '公园前', icon: 'clan', stripe: '#F3D03E' },
+  xm: { city: 'xm', code: 'zsp', line: 1, zh: '厦门', station: '中山公园', icon: 'ferry', stripe: '#F2711C' },
+  fz: { city: 'fz', code: 'fzdjk', line: 1, zh: '福州', station: '东街口', icon: 'mawall', stripe: '#CB333B' }
+};
+export function cityParam(search = typeof location !== 'undefined' ? location.search : '') {
+  const m = /(?:^|[?&])city=(gz|xm|fz)(?:&|#|$)/.exec(search || '');
+  return m ? m[1] : null;
+}
+/** 写成“站台续玩”存档，再刷新就会走已有的厦门/福州恢复路径 */
+export function writeStart(city) {
+  const S = START_CITIES[city]; if (!S || S.city === 'gz') return false;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_V, city: S.city, code: S.code, line: S.line, platform: true, t: Date.now() }));
+    return true;
+  } catch (_) { return false; }
+}

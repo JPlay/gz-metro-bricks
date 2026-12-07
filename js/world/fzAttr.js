@@ -2,7 +2,7 @@
  * 福州地铁景点街区（第二批，1 / 4 号线）。坐标约定同 xmAttr.js：出口亭在原点，玩家出亭往 +z 走；亭子后面（z -22..-8）是马路。
  *   东街口 C  → 三坊七巷：南后街北口（“三坊七巷”石牌坊）→ 南后街，两边白墙黛瓦、一道道起伏的马鞍墙（封火墙）、木板店面、红灯笼
  *   南门兜 G1 → 于山 / 白塔：五一广场 → 于山（满山榕树）脚下的白塔（七层八角、白墙灰檐）+ 定光寺屋顶
- *   达道 C   → 上下杭：老街两边 2–3 层青砖 / 灰白墙老商行（木板店面、招牌、灯笼）→ 星安河（下沉河道）+ 三通桥（石拱桥）
+ *   达道 C   → 上下杭：老街两边 2–3 层青砖 / 灰白墙老商行（木板店面、招牌、灯笼）→ 三捷河（下沉河道）+ 三通桥（石拱桥）+ 三捷河码头（2D）
  *   西门 B   → 西湖公园：牌楼式大门 → 湖岸垂柳 → 木栈桥 → 立在水上的观湖亭；远处柳堤 + 白石拱桥、湖心岛开化寺
  * 第三批（2 / 5 / 6 号线）：
  *   上藤 B   → 烟台山：上山石板路，两边红砖 / 米黄近代洋楼（两层券廊）→ 灰色花岗岩石厝教堂 + 方塔尖顶钟楼；山上榕树
@@ -15,7 +15,7 @@
  */
 import { Geo, hex } from '../core/geo.js';
 import * as D from './decor.js';
-import { textPaint, facadePaint, FONT } from './xmStreet.js';
+import { textPaint, facadePaint, FONT, FONT_EN } from './xmStreet.js';
 import { q2, roof, figure, ring, ringCol, animMesh } from './xmAttr.js';
 import { lowPerson } from './xmSM.js';
 
@@ -42,7 +42,7 @@ export function banyan(P, x, z, s = 1, kind = 0, y0 = 0) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3, r = (2.4 + (i % 3)) * s; P.tube([x + Math.cos(a) * r, 4.8 * s, z + Math.sin(a) * r], [x + Math.cos(a) * r, 0.4 * s + (i % 2) * 1.4 * s, z + Math.sin(a) * r], 0.12 * s, hex('#7A6A56'), 3); }
 }
 /** 马鞍墙（封火墙）：白墙，顶上一道黑瓦压顶，轮廓两头高、中间一个小起拱 —— 墙沿 x（a=0）或 z 方向，从 (x0,z0) 长 L */
-function saddleWall(S, x0, z0, L, h0, amp, alongZ, n = 14) {
+function saddleWall(S, x0, z0, L, h0, amp, alongZ, n = 14, lo = false) {
   const k = S.kit, W = k.g('paint@wall'), T = k.solid, white = hex('#F3F1EA'), cap = hex('#2E3238');
   const yAt = u => h0 + amp * (0.5 * (Math.cos(u * TAU) * 0.5 + 0.5) ** 1.4 + 0.62 * Math.exp(-(((u - 0.5) / 0.12) ** 2)) + 0.4 * (Math.exp(-((u / 0.07) ** 2)) + Math.exp(-(((1 - u) / 0.07) ** 2))));   // 两头高高翘起、中间一个拱：马鞍形
   const P = (d, y, off = 0) => alongZ ? [x0 + off, y, z0 + d] : [x0 + d, y, z0 + off];
@@ -50,24 +50,34 @@ function saddleWall(S, x0, z0, L, h0, amp, alongZ, n = 14) {
   for (let i = 0; i <= n; i++) { const u = i / n; top.push(P(u * L, yAt(u))); }
   for (let i = 0; i < n; i++) { const a = i / n * L, b = (i + 1) / n * L, ya = yAt(i / n), yb = yAt((i + 1) / n);
     for (const off of [-0.25, 0.25]) q2(W, P(a, 0, off), P(b, 0, off), P(b, yb, off), P(a, ya, off), white); }
-  T.path(top.map(p => [p[0], p[1] + 0.12, p[2]]), 0.62, cap, 4);
+  if (lo) for (let i = 0; i < n; i++) { const a = top[i], c = top[i + 1], o = alongZ ? [0.31, 0, 0] : [0, 0, 0.31], U = (p, s_, dy) => [p[0] + o[0] * s_, p[1] + dy, p[2] + o[2] * s_];   // 远处 LOD：压顶只用三条面（不用管子 + 关节球）
+    q2(T, U(a, -1, 0), U(c, -1, 0), U(c, -1, 0.24), U(a, -1, 0.24), cap); q2(T, U(c, 1, 0), U(a, 1, 0), U(a, 1, 0.24), U(c, 1, 0.24), cap); q2(T, U(a, -1, 0.24), U(c, -1, 0.24), U(c, 1, 0.24), U(a, 1, 0.24), cap); }
+  else T.path(top.map(p => [p[0], p[1] + 0.12, p[2]]), 0.62, cap, 4);
   if (alongZ) k.colSlab(x0 - 0.3, x0 + 0.3, 0, h0, z0, z0 + L); else k.colSlab(x0, x0 + L, 0, h0, z0 - 0.3, z0 + 0.3);
 }
 
 /* ============== 东街口 C 口：三坊七巷（南后街北口） ============== */
-function sanfang(S) {
-  const k = S.kit, P = k.solid, A = S.atlas, GR = k.g('granite');
-  front(S, '杨桥东路');
+/** o.embed（2D）：整块嵌进内河场景（fzRiver.nhjStreet 给一层转 180° 的代理）——不画街口马路 / 远处楼（内河自己画），
+ *  南后街尽头那道横跨的马鞍墙不画（南后街往南接步道到三坊七巷南口牌坊），石板街铺到 z 196；两头院落临空的山墙贴民居立面（不留白墙） */
+/** 远景简化屋顶（2D 南后街的远处 LOD）：两坡 + 两山尖，檐口 / 屋脊位置同 roof（不起翘、没有脊筒） */
+function roofLo(B, cx, cz, w, d, y0, h, col, { ovh = 0.8, alongZ = false, curl = 0.5 } = {}) {
+  const L = (alongZ ? d : w) / 2 + ovh, Wd = (alongZ ? w : d) / 2 + ovh, P = (u, y, v) => alongZ ? [cx + v, y, cz + u] : [cx + u, y, cz + v], ye = y0 + curl * 0.35, yr = y0 + h;
+  q2(B, P(-L, ye, -Wd), P(L, ye, -Wd), P(L * 0.9, yr, 0), P(-L * 0.9, yr, 0), col); q2(B, P(L, ye, Wd), P(-L, ye, Wd), P(-L * 0.9, yr, 0), P(L * 0.9, yr, 0), col);
+  q2(B, P(L, ye, -Wd), P(L, ye, Wd), P(L * 0.9, yr, 0), P(L * 0.9, yr, 0), col); q2(B, P(-L, ye, Wd), P(-L, ye, -Wd), P(-L * 0.9, yr, 0), P(-L * 0.9, yr, 0), col);
+}
+export function sanfang(S, o = {}) {
+  const k = S.kit, P = k.solid, A = S.atlas, GR = k.g('granite'), E = !!o.embed, LO = !!o.lo;   // o.lo（2D 远处 LOD）：简化屋顶 / 方灯笼 / 矮马鞍墙、没有游客；最南一排（接步道，近处看得到）照常
+  if (!E) front(S, '杨桥东路');
   // 口部小广场 + 南后街石板路（x -7..7，往 +z）
   GR.slab(-24, 24, 0.005, 0.03, 2, 20, hex('#C9C3B6'), NO);
-  GR.slab(-7, 7, 0.005, 0.03, 20, 190, hex('#A9A397'), NO);
-  for (let z = 22; z < 188; z += 3) GR.slab(-6.6, 6.6, 0.031, 0.035, z, z + 0.12, hex('#8E887C'), NO);
+  GR.slab(-7, 7, 0.005, 0.03, 20, E ? 196 : 190, hex('#A9A397'), NO);
+  for (let z = 22; z < (E ? 194 : 188); z += 3) GR.slab(-6.6, 6.6, 0.031, 0.035, z, z + 0.12, hex('#8E887C'), NO);
   // 石牌坊（四柱三间，中间写“三坊七巷”，背面“南后街”）
   { const z = 22, gy = 8.4;
     for (const x of [-7.4, -3.2, 3.2, 7.4]) { GR.slab(x - 0.45, x + 0.45, 0, x * x > 20 ? 6.2 : gy, z - 0.45, z + 0.45, hex('#B9B2A4'), NO); GR.slab(x - 0.8, x + 0.8, 0, 0.6, z - 0.8, z + 0.8, hex('#A39C8E'), NO); k.colSlab(x - 0.5, x + 0.5, 0, 8, z - 0.5, z + 0.5); }
     GR.slab(-3.6, 3.6, gy - 1.9, gy - 0.3, z - 0.35, z + 0.35, hex('#B9B2A4'), NO);
     for (const [a, b] of [[-7.8, -2.8], [2.8, 7.8]]) GR.slab(a, b, 5.0, 6.0, z - 0.35, z + 0.35, hex('#B9B2A4'), NO);
-    roof(P, 0, z, 8.2, 1.4, gy, 1.5, hex('#3A3F45'), { ovh: 0.5, curl: 0.4 }); roof(P, -5.3, z, 5, 1.2, 6.1, 1.1, hex('#3A3F45'), { ovh: 0.4, curl: 0.3 }); roof(P, 5.3, z, 5, 1.2, 6.1, 1.1, hex('#3A3F45'), { ovh: 0.4, curl: 0.3 });
+    const rf = LO ? roofLo : roof; rf(P, 0, z, 8.2, 1.4, gy, 1.5, hex('#3A3F45'), { ovh: 0.5, curl: 0.4 }); rf(P, -5.3, z, 5, 1.2, 6.1, 1.1, hex('#3A3F45'), { ovh: 0.4, curl: 0.3 }); rf(P, 5.3, z, 5, 1.2, 6.1, 1.1, hex('#3A3F45'), { ovh: 0.4, curl: 0.3 });
     const uvF = A.draw(6.4, 1.5, textPaint(['三坊七巷'], { bg: '#2E3238', fg: '#E9C46A' }), 60), uvB = A.draw(6.4, 1.5, textPaint(['南后街'], { bg: '#2E3238', fg: '#E9C46A' }), 60);
     A.quad(0, gy - 1.1, z - 0.37, 6.4, 1.5, 0, uvF); A.quad(0, gy - 1.1, z + 0.37, 6.4, 1.5, Math.PI, uvB); }
   stone(S, 12, 12, 5.6, 1.6, '三坊七巷', 'Three Lanes and Seven Alleys', { bg: '#7E786C' });
@@ -76,10 +86,10 @@ function sanfang(S) {
   const uvC = {};
   let i = 0;
   for (let z = 26; z < 182; z += 13, i++) for (const side of [-1, 1]) {
-    const xf = side * 7, xb = side * 22, z0 = z, z1 = z + 13, zc = (z0 + z1) / 2, ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const xf = side * 7, xb = side * 22, z0 = z, z1 = z + 13, zc = (z0 + z1) / 2, ry = side < 0 ? Math.PI / 2 : -Math.PI / 2, lo = LO, last = z + 13 >= 182, far = LO && z + 13 <= 143;   // far：lo 里离步道 ≥ 40 m 的几排（只从牌坊口远远看得到）再省掉马鞍墙和灯笼   // 最南一排（接步道）：lo 也保留曲屋顶 + 圆灯笼（近处看得到），马鞍墙用简化版
     // 白墙院落体块（低）+ 临街两层木构店面
     P.slab(Math.min(xf, xb), Math.max(xf, xb), 0, 6.2, z0 + 0.3, z1 - 0.3, hex('#F1EEE6'), NO); k.colSlab(Math.min(xf, xb), Math.max(xf, xb), 0, 6.2, z0, z1);
-    roof(P, side * 14.5, zc, 15, 12.4, 6.2, 2.6, hex('#3A3F45'), { ovh: 0.3, swallow: false, curl: 0.2, alongZ: true });
+    (lo && !last ? roofLo : roof)(P, side * 14.5, zc, 15, 12.4, 6.2, 2.6, hex('#3A3F45'), { ovh: 0.3, swallow: false, curl: 0.2, alongZ: true });
     const key = 'f' + (i + side + 9) % 3;
     A.quad(xf - side * 0.03, 2.9, zc, 12, 5.6, ry, uvC[key] || (uvC[key] = A.draw(12, 5.6, (c, pw, ph) => {
       c.fillStyle = '#5A3A26'; c.fillRect(0, 0, pw, ph); const n = 6;
@@ -92,16 +102,53 @@ function sanfang(S) {
     P.box(xf - side * 0.9, 3.35, zc, 2.0, 0.18, 12.8, hex('#3A3F45'), 0, 0, side * 0.32, 1, NO);
     const shop = SHOP[(i * 2 + (side > 0 ? 1 : 0)) % SHOP.length];
     A.quad(xf - side * 0.06, 4.1, zc, 4, 0.7, ry, uvC['s' + shop] || (uvC['s' + shop] = A.draw(4, 0.7, textPaint([shop], { bg: '#2E1F14', fg: '#E9C46A' }), 60)));
-    for (const dz of [-4, 4]) { P.ellipsoid(xf - side * 1.5, 2.85, zc + dz, 0.55, 0.62, 0.55, hex('#D7262E'), 1); }
+    if (!far) for (const dz of [-4, 4]) { if (lo && !last) P.box(xf - side * 1.5, 2.85, zc + dz, 0.95, 1.1, 0.95, hex('#D7262E'), 0, 0, 0, 1, NO); else P.ellipsoid(xf - side * 1.5, 2.85, zc + dz, 0.55, 0.62, 0.55, hex('#D7262E'), 1); }
     // 户与户之间：马鞍墙（垂直街面，高出屋顶）
-    saddleWall(S, side < 0 ? xb : xf - side * 0.3, z0, Math.abs(xb - xf) + 0.3, 6.2, 4.6 + (i % 3) * 0.6, false, 18);
+    if (!far) saddleWall(S, side < 0 ? xb : xf - side * 0.3, z0, Math.abs(xb - xf) + 0.3, 6.2, 4.6 + (i % 3) * 0.6, false, lo ? 5 : 18, lo);
+    if (E && (z === 26 || z + 13 >= 182) && o.endFace) {   // 2D：第一户 / 最后一户临空的山墙（朝广场 / 朝南头步道）贴民居立面 + 马鞍墙封头
+      const ze = z === 26 ? z0 + 0.27 : z1 - 0.27, rz = z === 26 ? 0 : Math.PI;
+      A.quad((xf + xb) / 2, 3.1, ze + (z === 26 ? -0.03 : 0.03), Math.abs(xb - xf) - 0.4, 6.2, rz, o.endFace);
+      if (z + 13 >= 182) saddleWall(S, side < 0 ? xb : xf - side * 0.3, z1, Math.abs(xb - xf) + 0.3, 6.2, 4.4 + (i % 3) * 0.6, false, lo ? 10 : 18, lo);
+    }
   }
   // 远处一道横跨的马鞍墙“天际线”（视线尽头）
-  saddleWall(S, -26, 186, 52, 6.5, 4.5, false, 16);
+  if (!E) saddleWall(S, -26, 186, 52, 6.5, 4.5, false, 16);
   // 游客
   [[-3, 30, 0], [2.5, 36, Math.PI], [-1, 48, 0.2], [3.5, 58, Math.PI], [-4, 70, 0], [1, 84, Math.PI], [-2.5, 100, 0], [4, 116, Math.PI], [-15, 10, 1], [16, 6, -1],
-   [1.5, 27, Math.PI], [-4.5, 34, 0.3], [4.6, 41, -2.9], [0, 44, 0], [-3.4, 53, Math.PI], [2, 63, 0.2], [-0.5, 76, Math.PI], [3.8, 92, 0], [-4.2, 108, Math.PI], [1.2, 128, 0], [-2, 146, Math.PI], [3, 160, 0]].forEach(([x, z, r], j) => lowPerson(P, x, 0, z, r, j * 5 + 2, j === 3));
-  S.filler([[-60, 40, 40, 30, 22, '#D2CABE'], [60, 40, 40, 30, 26, '#C9C2B6'], [-60, 110, 40, 60, 9, '#E9E5DC'], [60, 110, 40, 60, 9, '#E9E5DC'], [-110, -40, 40, 14, 30, '#CFC7BA'], [110, -40, 40, 14, 24, '#D8D0C3']]);
+   [1.5, 27, Math.PI], [-4.5, 34, 0.3], [4.6, 41, -2.9], [0, 44, 0], [-3.4, 53, Math.PI], [2, 63, 0.2], [-0.5, 76, Math.PI], [3.8, 92, 0], [-4.2, 108, Math.PI], [1.2, 128, 0], [-2, 146, Math.PI], [3, 160, 0]].forEach(([x, z, r], j) => { if (LO || (E && j % 2 && j !== 3)) return; lowPerson(P, x, 0, z, r, j * 5 + 2, j === 3); });   // 2D 嵌进河网：游客减半（性能）
+  if (!LO) S.filler([[-60, 40, 40, 30, 22, '#D2CABE'], [60, 40, 40, 30, 26, '#C9C2B6'], [-60, 110, 40, 60, 9, '#E9E5DC'], [60, 110, 40, 60, 9, '#E9E5DC'], [-110, -40, 40, 14, 30, '#CFC7BA'], [110, -40, 40, 14, 24, '#D8D0C3']]);
+}
+/** 1A 内河样式的木牌（深灰石座 + 木色牌面，上中文、下英文；不画箭头、不画线路）：2D 三捷河河名牌 / 三捷河码头牌。ry = 牌面朝向（0 = 朝 -z） */
+function woodBoard(S, x, z, ry, zh, en) {
+  const k = S.kit, A = S.atlas, c = Math.cos(ry), s = Math.sin(ry);
+  k.g('granite').box(x, 0.35, z, 1.9, 0.7, 0.5, hex('#4D4F52'), ry, 0, 0, 1, NO);
+  k.solid.box(x, 1.55, z, 1.75, 1.7, 0.12, hex('#8B6844'), ry, 0, 0, 1, NO);
+  k.col(x, 0.9, z, 1.9, 1.8, 0.5, { ry });
+  const uv = A.draw(1.65, 1.6, (cv, pw, ph) => {
+    cv.fillStyle = '#A27A50'; cv.fillRect(0, 0, pw, ph);
+    for (let i = 0; i < 9; i++) { cv.fillStyle = `rgba(70,40,20,${0.05 + (i % 3) * 0.03})`; cv.fillRect(0, ph * i / 9 + 2, pw, 2); }
+    cv.strokeStyle = '#5E4128'; cv.lineWidth = ph * 0.025; cv.strokeRect(ph * 0.03, ph * 0.03, pw - ph * 0.06, ph - ph * 0.06);
+    cv.fillStyle = '#2B1A0E'; cv.textAlign = 'center'; cv.textBaseline = 'middle';
+    const fit = (txt, w8, size, font, y) => { cv.font = `${w8} ${size}px ${font}`; const m = cv.measureText(txt).width; if (m > pw * 0.86) cv.font = `${w8} ${size * pw * 0.86 / m}px ${font}`; cv.fillText(txt, pw / 2, y); };
+    fit(zh, 800, ph * 0.26, FONT, ph * 0.4);
+    fit(en, 600, ph * 0.1, FONT_EN, ph * 0.66);
+  }, 150);
+  A.quad(x - s * 0.07, 1.55, z - c * 0.07, 1.65, 1.6, -ry, uv);
+  A.quad(x + s * 0.07, 1.55, z + c * 0.07, 1.65, 1.6, Math.PI - ry, uv);
+}
+/** 2D 三捷河码头的展示船（小美 2D ④）：木船 + 竹篷，缆绳系在岸上的系船桩上；不能上、没有提示。bow = 船头朝 +x(1) / -x(-1)；pile = 系船桩 [x, y, z] */
+function mooredBoat(S, x, y, z, bow, pile, i) {
+  const P = S.kit.solid, wood = hex(['#7A5236', '#6E4A30', '#835A3B'][i % 3]), dark = hex('#4A3424');
+  P.box(x, y + 0.22, z, 4.8, 0.44, 1.6, wood, 0, 0, 0, 1, NO);   // 船身
+  for (const e of [-1, 1]) P.box(x + e * 2.75, y + 0.3, z, 0.9, 0.36, 1.0, wood, e * 0.0, 0, e * -0.18, 1, NO);   // 两头收尖、略翘
+  P.box(x, y + 0.45, z, 4.6, 0.04, 1.3, hex('#9C7A55'), 0, 0, 0, 1, NO);   // 船板
+  for (const e of [-1, 1]) P.box(x, y + 0.5, z + e * 0.78, 5.2, 0.1, 0.08, dark, 0, 0, 0, 1, NO);   // 船舷
+  P.cyl(x - bow * 0.4, y + 0.5, z, 1.45, 2.0, hex('#3E3A32'), 10, 0, 0, Math.PI / 2);   // 竹篷（半截露出船面 = 拱篷）
+  const cl = [x + bow * 2.6, y + 0.62, z];   // 船头缆桩
+  P.cyl(cl[0], cl[1] - 0.06, cl[2], 0.12, 0.16, hex('#2B2F33'), 6);
+  P.cyl(pile[0], pile[1] + 0.15, pile[2], 0.2, 0.3, hex('#2B2F33'), 8);   // 岸上系船桩
+  const m = [(cl[0] + pile[0]) / 2, Math.min(cl[1], pile[1]) - 0.35, (cl[2] + pile[2]) / 2];
+  P.path([cl, m, [pile[0], pile[1] + 0.22, pile[2]]], 0.035, hex('#C9B48A'), 4);   // 缆绳（下垂一点）
 }
 
 /* ============== 南门兜 G1 口：于山风景区（白塔）· 五一广场 ============== */
@@ -154,7 +201,7 @@ function yushan(S) {
   S.filler([[-120, 30, 40, 40, 30, '#CFC7BA'], [120, 30, 40, 40, 26, '#D8D0C3'], [-100, -40, 40, 14, 34, '#C9C2B6'], [100, -40, 40, 14, 28, '#D2CABE']]);
 }
 
-/* ============== 达道 C 口：上下杭（星安河 + 三通桥） ============== */
+/* ============== 达道 C 口：上下杭（三捷河 + 三通桥 + 三捷河码头） ============== */
 /** 老商行立面（贴图）：上面几层 青砖 / 灰白墙 + 木格窗，底层整排木板店面 */
 function shopPaint(floors, wall, brick) {
   return (c, pw, ph) => {
@@ -199,7 +246,7 @@ function shangxiahang(S) {
     if (z1 > 40) A.quad((xf + xb) / 2, h / 2, z1 + 0.03, Math.abs(xb - xf), h, Math.PI, fac(fl, br));   // 临河山墙也有门窗（站在河边回头看不是一面白墙）
   };
   for (const side of [-1, 1]) for (let z = 4, i = 0; z < 41; z += 12.5, i++) house(side * 6, side * 20, z, z + 12.5, side, 2 + ((i + (side > 0 ? 1 : 0)) % 2), (i + (side > 0 ? 0 : 1)) % 2 === 0);
-  // 星安河：东西向小河（z 44..56），地面挖开、水面低 1.8 米；两岸条石驳岸 + 矮石栏（碰撞墙 1.2 米高，看不见）
+  // 三捷河（2D：原来的河名是我们写错的，改成三捷河；小美 2D ⑤）：东西向小河（z 44..56），地面挖开、水面低 1.8 米；两岸条石驳岸 + 矮石栏（碰撞墙 1.2 米高，看不见）
   const R0 = 44, R1 = 56, WY = -2.6;
   WA.slab(-160, 160, WY - 0.05, WY, R0, R1, hex('#2F6670'), NO);
   k.colSlab(-160, 160, WY, WY + 0.08, R0, R1);   // 水面托一层，掉下去站在水面上
@@ -232,7 +279,16 @@ function shangxiahang(S) {
   // 逛街的人（街上 + 河边 + 桥上）+ 一条小船
   [[-2, 8, 0], [3, 12, Math.PI], [-3.5, 17, 0.3], [1, 21, Math.PI], [4, 25, 3.0], [-1.5, 28, 0], [2.5, 33, Math.PI], [-4, 36, 0.2], [0.5, 39, 0], [3.5, 41, Math.PI],
    [-12, 42.4, 1.6], [14, 42.6, -1.6], [-24, 42.5, 1.5], [1.5, 50, 0], [-1.5, 47, Math.PI], [1, 53, Math.PI], [-20, 57.6, -1.5], [22, 57.8, 1.5]].forEach(([x, z, r], j) => lowPerson(P, x, 0, z, r, j * 3 + 2, j % 5 === 3));
-  P.box(-26, WY + 0.25, 50, 6, 0.5, 1.8, hex('#7A5236'), 0, 0, 0, 1, NO); figure(P, -27.5, 50, '#3E8EDE', 1.4, WY + 0.4);
+  // 2D：三捷河河名牌（1A 木牌 + 石座，上中文下英文）+ 三捷河码头（东岸边石阶下到水边平台；展示船缆绳系着，不能上船、没有提示；码头牌只写名字）
+  woodBoard(S, -17.5, R0 - 0.95, 0, '三捷河', 'Sanjie River');
+  woodBoard(S, 16, R0 - 0.95, 0, '三捷河码头', 'Sanjie River Pier');
+  { const y0 = WY - 0.4, top = 0, low = WY + 0.3, a0 = 12.5, a1 = 20.5, n = 12, d = 1.5, zW = R0 + 0.4;   // 石阶贴岸墙往东下到 low（岸上石栏照常拦着：只看）
+    for (let i = 0; i < n; i++) { const xa = a0 + (a1 - a0) * i / n, xb = a0 + (a1 - a0) * (i + 1) / n, yy = top + (low - top) * (i + 0.5) / n; GR.slab(xa, xb + 0.01, y0, yy, zW, zW + d, hex(i % 2 ? '#A39C8E' : '#9A9385'), NO); }
+    GR.slab(a1, 44, y0, low, zW, zW + d, hex('#8E887C'), NO);   // 水边平台
+    for (let x = a1 + 2; x < 44; x += 3.2) GR.slab(x, x + 0.05, low - 0.25, low + 0.002, zW + d - 0.02, zW + d + 0.01, hex('#6E685C'), NO);
+    [[25.5, 1], [32.5, 1], [39.5, 1]].forEach(([bx, bow], i) => mooredBoat(S, bx, WY - 0.12, zW + d + 1.0, bow, [bx + bow * 3.4, low, zW + d - 0.35], i)); }
+  mooredBoat(S, -26, WY - 0.12, R1 - 1.4, -1, [-29.6, 0, R1 + 0.3], 3);   // 原来河中间那条小船：也靠到对岸系上缆绳
+  figure(P, -25.0, R1 - 1.4, '#3E8EDE', 1.4, WY + 0.32);
   S.filler([[-60, 20, 30, 34, 14, '#D2CABE'], [60, 20, 30, 34, 16, '#C9C2B6'], [-100, -40, 40, 14, 26, '#CFC7BA'], [100, -40, 40, 14, 30, '#D8D0C3']]);
 }
 
@@ -245,73 +301,70 @@ export function willow(P, x, z, s = 1, kd = 0, y0 = 0) {
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + kd, r = 2.2 * s, h = (3.6 + (i % 3) * 0.6) * s;
     P.cyl(x + lean + Math.cos(a) * r, y0 + 5.0 * s - h / 2, z + Math.sin(a) * r, 0.25 * s, h, hex(G[(i + kd + 1) % 3]), 5, 0, 0, 0, 1.5 * s); }
 }
-function xihu(S) {
-  const k = S.kit, P = k.solid, A = S.atlas, GR = k.g('granite'), WA = k.g('paint@sea');
-  front(S, '湖头街');
-  // 公园大门：三间牌楼（红柱、绿琉璃瓦），中间写“西湖公园”
+
+/* ---------- 2A：西门 B → 西湖公园并进内河场景（fzRiver.js 调用；局部坐标原点 = 西门 B 出口亭，x 东 z 北，不转向）----------
+ * 牌楼 / 观湖亭 / 柳堤 / 开化寺沿用老街区 xihu() 的造型和尺寸（小美：样子不变），只是摆到真实湖岸上：
+ * 湖面高度 o.WY（内河湖面），岸线 o.shore(x) → 该 x 处湖岸 z（局部）；观湖亭栈桥在 o.bwX；柳堤 / 开化寺放到远处湖面（只看）。 */
+export function xihuPark(S, o) {
+  const k = S.kit, P = k.solid, A = S.atlas, GR = k.g('granite'), WY = o.WY, X0 = o.x0, X1 = o.x1;
+  // 牌楼（同老街区）：出口亭正北 14 m；两边各一小段园墙（不拦河边步道）
   { const z = 14, gy = 7;
     for (const x of [-6.5, -2.6, 2.6, 6.5]) { P.cyl(x, (Math.abs(x) > 4 ? 5.4 : gy) / 2, z, 0.8, Math.abs(x) > 4 ? 5.4 : gy, hex('#B02A22'), 8); k.colSlab(x - 0.45, x + 0.45, 0, gy, z - 0.45, z + 0.45); }
     P.slab(-3, 3, gy - 1.5, gy - 0.2, z - 0.3, z + 0.3, hex('#B02A22'), NO);
     roof(P, 0, z, 6.4, 1.6, gy, 1.6, hex('#2F7D6D'), { ovh: 0.6, curl: 0.5 }); roof(P, -4.6, z, 4.4, 1.3, 5.4, 1.1, hex('#2F7D6D'), { ovh: 0.4 }); roof(P, 4.6, z, 4.4, 1.3, 5.4, 1.1, hex('#2F7D6D'), { ovh: 0.4 });
     const uv = A.draw(5.4, 1.1, textPaint(['西湖公园'], { bg: '#1F3B2E', fg: '#E9C46A' }), 60); A.quad(0, gy - 0.85, z - 0.32, 5.4, 1.1, 0, uv); A.quad(0, gy - 0.85, z + 0.32, 5.4, 1.1, Math.PI, uv);
-    for (const [a, b] of [[-60, -7.2], [7.2, 60]]) { P.slab(a, b, 0, 2.4, z - 0.3, z + 0.3, hex('#E9E3D6'), NO); P.slab(a, b, 2.4, 2.7, z - 0.5, z + 0.5, hex('#2F7D6D'), NO); k.colSlab(a, b, 0, 2.6, z - 0.3, z + 0.3); } }
+    for (const [a, b] of [[-18, -7.2], [7.2, 18]]) { P.slab(a, b, 0, 2.4, z - 0.3, z + 0.3, hex('#E9E3D6'), NO); P.slab(a, b, 2.4, 2.7, z - 0.5, z + 0.5, hex('#2F7D6D'), NO); k.colSlab(a, b, 0, 2.6, z - 0.3, z + 0.3); } }
   stone(S, 11, 8, 4.8, 1.5, '西湖公园', 'West Lake Park', { bg: '#7E786C' });
-  // 园路 + 草地（到湖岸 z 47.6）
-  P.slab(-160, 160, 0.02, 0.06, 15, 47.6, hex('#79A85A'), NO);
-  GR.slab(-3, 3, 0.061, 0.08, 15, 47.6, hex('#C9C3B6'), NO);
-  GR.slab(-160, 160, 0.061, 0.08, 43.2, 46.4, hex('#C9C3B6'), NO);   // 沿湖步道
-  // 湖：地面挖开（z 47.6 起），水面低 0.45 米；湖岸条石 + 很矮的石沿（看得见湖；1.2 米高的碰撞墙看不见，孩子掉不下去）
-  const WY = -0.45, Z0 = 47.6;
-  WA.slab(-160, 160, WY - 0.05, WY, Z0, 200, hex('#4F93A6'), NO);
-  k.colSlab(-160, 160, WY, WY + 0.08, Z0, 200);   // 湖面托一层，掉下去站在水面上
-  for (let i = 0; i < 30; i++) { const x = -150 + i * 10.3 + (i % 3) * 3, z = 54 + (i * 37) % 130; WA.slab(x, x + 6 + (i % 4), WY + 0.002, WY + 0.006, z, z + 0.35, hex('#B4DCE3'), NO); }
-  GR.slab(-160, 160, WY - 0.2, 0.06, Z0, Z0 + 0.5, hex('#9A9385'), NO);
-  for (const [a, b] of [[-160, -1.7], [1.7, 160]]) { GR.slab(a, b, 0.06, 0.4, Z0 - 0.1, Z0 + 0.4, hex('#C6BFB1'), NO); k.colSlab(a, b, 0, 1.2, Z0 - 0.1, Z0 + 0.4); }
-  // 观湖亭：立在湖面上（石墩托着的平台），一条窄木栈桥从岸边伸过去
-  const BZ0 = Z0, BZ1 = 58, PZ = 63.5, DY = 0.12, wood = hex('#8A6440');
-  P.slab(-1.6, 1.6, DY - 0.1, DY, BZ0, BZ1, wood, NO); k.colSlab(-1.6, 1.6, -0.6, DY - 0.02, BZ0, BZ1);
-  for (let z = BZ0 + 1.6; z < BZ1; z += 2.6) for (const x of [-1.3, 1.3]) GR.slab(x - 0.2, x + 0.2, WY - 0.1, DY - 0.1, z - 0.2, z + 0.2, hex('#8C8577'), NO);
-  for (const x of [-1.55, 1.55]) { P.slab(x - 0.06, x + 0.06, DY, DY + 0.75, BZ0 + 0.4, BZ1, hex('#B02A22'), NO); k.colSlab(x - 0.12, x + 0.12, 0, 1.2, BZ0 + 0.4, BZ1);
-    for (let z = BZ0 + 0.5; z <= BZ1; z += 1.5) P.slab(x - 0.08, x + 0.08, DY, DY + 0.8, z - 0.08, z + 0.08, hex('#8E2A22'), NO); }
-  GR.slab(-5, 5, DY - 0.3, DY, BZ1, PZ + 5, hex('#BDB6A8'), NO); k.colSlab(-5, 5, -0.6, DY - 0.02, BZ1, PZ + 5);
-  for (const [x, z] of [[-4.4, BZ1 + 0.6], [4.4, BZ1 + 0.6], [-4.4, PZ + 4.4], [4.4, PZ + 4.4]]) GR.slab(x - 0.5, x + 0.5, WY - 0.1, DY - 0.3, z - 0.5, z + 0.5, hex('#8C8577'), NO);
-  for (const [x0, x1, z0, z1] of [[-5, -1.6, BZ1, BZ1 + 0.2], [1.6, 5, BZ1, BZ1 + 0.2], [-5, -4.8, BZ1, PZ + 5], [4.8, 5, BZ1, PZ + 5], [-5, 5, PZ + 4.8, PZ + 5]]) { P.slab(x0, x1, DY, DY + 0.5, z0, z1, hex('#B02A22'), NO); k.colSlab(x0, x1, 0, 1.2, z0, z1); }
-  { const cx = 0, cz = PZ;   // 亭子：四根红柱 + 绿瓦攒尖顶
+  // 草地：牌楼往北一直铺到湖岸（盖住原来的白地），4 m 一条，每条铺到岸线前 1.2 m；中间一条园路到栈桥
+  for (let x = X0; x < X1 - 0.01; x += 4) { const xb = Math.min(X1, x + 4), zs = Math.min(o.shore(x), o.shore(xb), o.z1) - 1.2; if (zs > 15.5) P.slab(x, xb, 0.02, 0.06, 15, zs, hex('#79A85A'), NO); }
+  GR.slab(-3, 3, 0.061, 0.08, 15, o.shore(0) - 1.2, hex('#C9C3B6'), NO);
+  { const zb = o.shore(o.bwX); GR.slab(Math.min(-3, o.bwX - 1.6), Math.max(3, o.bwX + 1.6), 0.061, 0.08, zb - 4.5, zb - 0.6, hex('#C9C3B6'), NO); }
+  // 沿湖步道：沿着岸线一圈浅色石板（每 4 m 一块，斜着贴岸）
+  for (let x = X0; x < Math.min(X1, o.lakeX1) - 0.01; x += 4) { const xb = x + 4, za = o.shore(x) - 2.2, zb2 = o.shore(xb) - 2.2, L = Math.hypot(4, zb2 - za); GR.box(x + 2, 0.07, (za + zb2) / 2, L + 0.3, 0.02, 2.6, hex('#C9C3B6'), Math.atan2(-(zb2 - za), 4) + 0, 0, 0, 1, NO); }
+  // 观湖亭 + 木栈桥（同老街区尺寸：栈桥 10.4 m、平台 10×10.9）；栈桥从岸墙缺口伸出去
+  const BX = o.bwX, BZ0 = o.shore(BX) - 0.6, BZ1 = BZ0 + 10.4, PZ = BZ1 + 5.5, DY = 0.12, wood = hex('#8A6440');
+  P.slab(BX - 1.6, BX + 1.6, DY - 0.1, DY, BZ0, BZ1, wood, NO); k.colSlab(BX - 1.6, BX + 1.6, -0.6, DY - 0.02, BZ0, BZ1);
+  for (let z = BZ0 + 1.6; z < BZ1; z += 2.6) for (const x of [-1.3, 1.3]) GR.slab(BX + x - 0.2, BX + x + 0.2, WY - 0.1, DY - 0.1, z - 0.2, z + 0.2, hex('#8C8577'), NO);
+  for (const x of [-1.55, 1.55]) { P.slab(BX + x - 0.06, BX + x + 0.06, DY, DY + 0.75, BZ0 + 0.4, BZ1, hex('#B02A22'), NO); k.colSlab(BX + x - 0.12, BX + x + 0.12, 0, 1.2, BZ0 + 0.4, BZ1);
+    for (let z = BZ0 + 0.5; z <= BZ1; z += 1.5) P.slab(BX + x - 0.08, BX + x + 0.08, DY, DY + 0.8, z - 0.08, z + 0.08, hex('#8E2A22'), NO); }
+  GR.slab(BX - 5, BX + 5, DY - 0.3, DY, BZ1, PZ + 5, hex('#BDB6A8'), NO); k.colSlab(BX - 5, BX + 5, -0.6, DY - 0.02, BZ1, PZ + 5);
+  for (const [x, z] of [[-4.4, BZ1 + 0.6], [4.4, BZ1 + 0.6], [-4.4, PZ + 4.4], [4.4, PZ + 4.4]]) GR.slab(BX + x - 0.5, BX + x + 0.5, WY - 0.1, DY - 0.3, z - 0.5, z + 0.5, hex('#8C8577'), NO);
+  for (const [x0, x1, z0, z1] of [[-5, -1.6, BZ1, BZ1 + 0.2], [1.6, 5, BZ1, BZ1 + 0.2], [-5, -4.8, BZ1, PZ + 5], [4.8, 5, BZ1, PZ + 5], [-5, 5, PZ + 4.8, PZ + 5]]) { P.slab(BX + x0, BX + x1, DY, DY + 0.5, z0, z1, hex('#B02A22'), NO); k.colSlab(BX + x0, BX + x1, 0, 1.2, z0, z1); }
+  { const cx = BX, cz = PZ;
     for (const [x, z] of [[-3.2, -3.2], [3.2, -3.2], [3.2, 3.2], [-3.2, 3.2]]) { P.cyl(cx + x, DY + 1.9, cz + z, 0.42, 3.8, hex('#B02A22'), 8); k.colSlab(cx + x - 0.25, cx + x + 0.25, 0, 3.8, cz + z - 0.25, cz + z + 0.25); }
     P.slab(cx - 3.6, cx + 3.6, DY + 3.7, DY + 4.0, cz - 3.6, cz + 3.6, hex('#B02A22'), NO);
     P.cyl(cx, DY + 5.1, cz, 10, 2.2, hex('#2F7D6D'), 4, Math.PI / 4, 0, 0, 0.6); P.cyl(cx, DY + 6.6, cz, 0.6, 1, hex('#C9A23A'), 6, 0, 0, 0, 0.1);
-    const uv = A.draw(2.8, 0.6, textPaint(['观湖亭'], { bg: '#1F3B2E', fg: '#E9C46A' }), 60); A.quad(cx, DY + 3.2, cz - 3.62, 2.8, 0.6, 0, uv); A.quad(cx, DY + 3.2, cz + 3.62, 2.8, 0.6, Math.PI, uv); for (const d of [-1, 1]) P.box(cx, DY + 3.2, cz + d * 3.56, 2.9, 0.7, 0.06, hex('#1F3B2E'), 0, 0, 0, 1, NO); }
-  // 柳堤：远处一条从右岸伸到湖心岛的长堤（绿堤 + 一排垂柳），堤上一座白石拱桥
-  const CZ = 124, BX = 34, BH = 12, CX0 = -16;   // 堤中线 z、拱桥中心 x、半长
-  for (const [a, b] of [[CX0, BX - BH], [BX + BH, 160]]) { P.slab(a, b, WY, 0.35, CZ - 3, CZ + 3, hex('#7DAA55'), NO); GR.slab(a, b, WY, 0.1, CZ - 3.2, CZ - 2.9, hex('#A39C8E'), NO); }
-  for (let x = CX0 + 4; x < 160; x += 11) if (Math.abs(x - BX) > BH + 3) willow(P, x, CZ + (((x - CX0) / 11) % 2 ? 1.2 : -1.2), 0.95, ((x - CX0) / 11) | 0, 0.3);
-  P.slab(CX0 - 3, CX0 + 3, WY, 0.35, CZ, CZ + 13, hex('#7DAA55'), NO);   // 堤头接上湖心岛
+    const uv = A.draw(2.8, 0.6, textPaint(['观湖亭'], { bg: '#1F3B2E', fg: '#E9C46A' }), 60); A.quad(cx, DY + 3.2, cz - 3.62, 2.8, 0.6, 0, uv); A.quad(cx, DY + 3.2, cz + 3.62, 2.8, 0.6, Math.PI, uv);
+    for (const sz of [-1, 1]) P.slab(cx - 1.5, cx + 1.5, DY + 2.86, DY + 3.54, cz + sz * 3.6 - (sz > 0 ? 0.06 : 0), cz + sz * 3.6 + (sz < 0 ? 0.06 : 0), hex('#1F3B2E'), NO); }   // 匾背板：亭里 / 背面看不到反字
+  // 柳堤 + 白石拱桥 + 湖心岛开化寺：同老街区造型，往北推到远处湖面（只看不走）
+  const CZ = o.cz, BRX = 34, BH = 12, CX0 = -16, CX1 = o.cx1;
+  for (const [a, b] of [[CX0, BRX - BH], [BRX + BH, CX1]]) { P.slab(a, b, WY, 0.35, CZ - 3, CZ + 3, hex('#7DAA55'), NO); GR.slab(a, b, WY, 0.1, CZ - 3.2, CZ - 2.9, hex('#A39C8E'), NO); }
+  for (let x = CX0 + 4; x < CX1; x += 11) if (Math.abs(x - BRX) > BH + 3) willow(P, x, CZ + (((x - CX0) / 11) % 2 ? 1.2 : -1.2), 0.95, ((x - CX0) / 11) | 0, 0.3);
+  P.slab(CX0 - 3, CX0 + 3, WY, 0.35, CZ, CZ + 13, hex('#7DAA55'), NO);
   { const n = 24, ar = 6.5;
-    for (let i = 0; i < n; i++) { const x0 = BX - BH + 2 * BH * i / n, x1 = BX - BH + 2 * BH * (i + 1) / n, xm = (x0 + x1) / 2, u = (xm - BX) / BH;
-      const top = 0.4 + 3.6 * (1 - u * u), d = Math.abs(xm - BX), und = d < ar ? WY + Math.sqrt(ar * ar - d * d) * 0.82 : WY;
+    for (let i = 0; i < n; i++) { const x0 = BRX - BH + 2 * BH * i / n, x1 = BRX - BH + 2 * BH * (i + 1) / n, xm = (x0 + x1) / 2, u = (xm - BRX) / BH;
+      const top = 0.4 + 3.6 * (1 - u * u), d = Math.abs(xm - BRX), und = d < ar ? WY + Math.sqrt(ar * ar - d * d) * 0.82 : WY;
       GR.slab(x0, x1, und, top, CZ - 2.4, CZ + 2.4, hex('#E3DED3'), NO);
       for (const z of [CZ - 2.3, CZ + 2.3]) GR.slab(x0, x1, top, top + 0.55, z - 0.12, z + 0.12, hex('#D2CCC0'), NO);
-      if (d < ar) GR.slab(x0, x1, und, und + 0.35, CZ - 2.5, CZ + 2.5, hex('#B9B2A4'), NO); }
-    WA.slab(BX - ar, BX + ar, WY + 0.003, WY + 0.008, CZ - 7.5, CZ - 2.6, hex('#E3DED3'), NO); }   // 拱桥倒影（示意）
-  // 湖心岛上的开化寺：岛 + 榕树 + 白墙灰瓦的殿（红柱、翘檐），在远处
-  P.ellipsoid(-38, WY, 150, 70, 5, 40, hex('#5E8F45'), 2);
-  { const cx = -38, cz = 150, y0 = 1.6;
+      if (d < ar) GR.slab(x0, x1, und, und + 0.35, CZ - 2.5, CZ + 2.5, hex('#B9B2A4'), NO); } }
+  const TZ = CZ + 26;
+  P.ellipsoid(-38, WY, TZ, 70, 5, 40, hex('#5E8F45'), 2);
+  { const cx = -38, cz = TZ, y0 = 1.6;
     P.slab(cx - 11, cx + 11, 0, y0, cz - 7, cz + 7, hex('#A39C8E'), NO);
     P.slab(cx - 9, cx + 9, y0, y0 + 5.4, cz - 4, cz + 4, hex('#EFEBE2'), NO);
     for (let x = -8; x <= 8; x += 3.2) P.cyl(cx + x, y0 + 2.7, cz - 4.6, 0.55, 5.4, hex('#9E2B22'), 6);
     roof(P, cx, cz, 18, 8, y0 + 5.4, 3.6, hex('#3A3F45'), { ovh: 1.4, curl: 0.9 });
     P.slab(cx - 6, cx + 6, y0, y0 + 4.4, cz + 9, cz + 15, hex('#EFEBE2'), NO); roof(P, cx, cz + 12, 12, 6, y0 + 4.4, 2.8, hex('#3A3F45'), { ovh: 1.0, curl: 0.8 });
     const uv = A.draw(3.6, 0.9, textPaint(['开化寺'], { bg: '#2E1F14', fg: '#E9C46A' }), 60); A.quad(cx, y0 + 4.5, cz - 4.05, 3.6, 0.9, 0, uv); }
-  banyan(P, -64, 146, 1.1, 1, 1.5); banyan(P, -12, 156, 1.0, 2, 1.5); willow(P, -20, 136, 1.0, 1, 1.0); willow(P, -58, 134, 1.0, 2, 1.0);
-  // 对岸一排榕树
-  for (let x = -140; x <= 140; x += 28) banyan(P, x, 192, 1.0, (x / 28 + 6) % 4 | 0);
-  // 湖岸垂柳（沿岸一排，栈桥两边留空）
-  for (const x of [-46, -35, -24, -15, -7, 7, 15, 24, 35, 46]) willow(P, x, 46.2, 1.0, (x + 50) % 3);
-  for (const [x, z, s, i] of [[-40, 30, 0.9, 3], [42, 30, 1.0, 1]]) banyan(P, x, z, s, i);
+  banyan(P, -64, TZ - 4, 1.1, 1, 1.5); banyan(P, -12, TZ + 6, 1.0, 2, 1.5); willow(P, -20, TZ - 14, 1.0, 1, 1.0); willow(P, -58, TZ - 16, 1.0, 2, 1.0);
+  // 湖岸垂柳（沿岸一排，栈桥两边留空）+ 草地上两棵榕树
+  for (let x = X0 + 3; x < Math.min(X1, o.lakeX1) - 2; x += 7) if (Math.abs(x - BX) > 4) willow(P, x, o.shore(x) - 3.8, 1.0, ((x - X0) / 7 | 0) % 3);
+  for (const [x, z, s, i] of [[-14, 30, 0.9, 3], [16, 32, 1.0, 1]]) banyan(P, x, z, s, i);
   // 游人：园路、湖边步道、栈桥、亭子里
-  [[-2, 30, 0, 1], [2, 22, Math.PI, 2], [-8, 44.5, 1.6, 3], [9, 45, -1.6, 4], [-18, 44, 1.5, 5], [20, 45, -1.5, 6], [0.6, 53, Math.PI, 7], [-1.5, 62, 0.3, 8], [2, 65, -2.5, 9], [-30, 45, 1.5, 10]]
-    .forEach(([x, z, r, j]) => lowPerson(P, x, z > Z0 ? DY : 0, z, r, j * 3 + 4, j % 4 === 0));
-  S.filler([[-100, -40, 40, 14, 22, '#CFC7BA'], [100, -40, 40, 14, 26, '#D8D0C3']]);
+  const zs = o.shore(BX);
+  [[-2, 30, 0, 1], [2, 22, Math.PI, 2], [-8, o.shore(-8) - 2.4, 1.6, 3], [12, o.shore(12) - 2.4, -1.6, 4], [BX + 0.6, BZ0 + 5, Math.PI, 7], [BX - 1.5, PZ - 1.5, 0.3, 8], [BX + 2, PZ + 1.5, -2.5, 9]]
+    .forEach(([x, z, r, j]) => lowPerson(P, x, z > zs ? DY : 0, z, r, j * 3 + 4, j % 4 === 0));
+  return { decks: [[BX - 1.6, BX + 1.6, BZ0, BZ1], [BX - 5, BX + 5, BZ1, PZ + 5]] };   // 栈桥 + 亭子平台（局部）：站在上面不算落水
 }
 
 /* ============== 第三批 ============== */
@@ -561,14 +614,13 @@ function aoti(S) {
 }
 
 /** 景点街区地面挖洞（下沉的河道 / 湖面）：XmStreet.ground() 用 */
-export const FZ_ATTR_HOLES = { fzdd: [[-160, 160, 44, 56]], fzxm: [[-160, 160, 47.6, 200]] };
-export const FZ_ATTR_BUILD = { fzdjk: sanfang, fznmd: yushan, fzdd: shangxiahang, fzxm: xihu, fzst: yantai, fzgs: gushan, fzdl: aoti, fznmd_B: wushan };
+export const FZ_ATTR_HOLES = { fzdd: [[-160, 160, 44, 56]] };   // 2A：fzxm 西湖公园并进内河（fzRiver.xihuPark），老街区退役
+export const FZ_ATTR_BUILD = { fzdjk: sanfang, fznmd: yushan, fzdd: shangxiahang, fzst: yantai, fzgs: gushan, fzdl: aoti, fznmd_B: wushan };
 /** 到达点（街区局部 x, z）+ 半径：走到这里算“到了景点” */
 export const FZ_ATTR_GOAL = {
   fzdjk: { x: 0, z: 32, r: 4, name: '三坊七巷（南后街）', path: [[0, 10], [0, 20], [0, 32]], view: [0, 4, 0, -0.1] },
   fznmd: { x: -22, z: 60, r: 4, name: '于山白塔', path: [[0, 12], [-10, 36], [-22, 60]], view: [-14, 30, -0.18, -0.34] },
   fzdd: { x: 0, z: 50, r: 3, name: '上下杭（三通桥）', path: [[0, 14], [0, 30], [0, 42], [0, 50]], view: [-16, 42.4, 1.25, 0.16], back: [0, 50, Math.PI, 0.04] },
-  fzxm: { x: 0, z: 49, r: 3, name: '西湖公园（观湖亭）', path: [[0, 10], [0, 26], [0, 40], [0, 49]], view: [0, 36, 0, 0.02] },
   fzst: { x: 0, z: 64, r: 4, name: '烟台山（石厝教堂）', path: [[0, 10], [0, 30], [0, 50], [0, 64]], view: [-3, 44, 0.12, -0.12] },
   fzgs: { x: 0, z: 50, r: 4, name: '鼓山风景区（索道）', path: [[0, 10], [0, 30], [0, 50]], view: [-4, 18, 0.25, -0.2] },
   fzdl: { x: 0, z: 76, r: 4, name: '海峡奥体中心', path: [[0, 10], [0, 30], [0, 52], [0, 76]], view: [0, 16, 0, -0.16] },

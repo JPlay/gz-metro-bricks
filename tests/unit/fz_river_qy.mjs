@@ -1,0 +1,31 @@
+// 前屿 B 出口（2 / 4 号线换乘）→ 凤坂河东岸、福马路桥北头出口亭（e 网 3B 凤坂河岸上）：数据 / 亭位 / 亭口 / 离水面 / 不挡房树灯 / 已建出口不动
+import * as R from '../../js/data/fz-river.js';
+import { FZ_EXITS, FZ_EXIT_TABLE } from '../../js/data/fz-exits.js';
+import { FZ_STATIONS, FZ_LINES } from '../../js/data/fz-lines.js';
+import fs from 'node:fs';
+const fails = [];
+function ok(n, v, info) { console.log(`${v ? 'PASS' : 'FAIL'} ${n}${!v && info !== undefined ? ' ' + JSON.stringify(info) : ''}`); if (!v) fails.push(n); }
+const X = FZ_EXITS.fzqy;
+const on = (l, a, b) => { const s = FZ_LINES[l].stations, i = s.indexOf('fzqy'); return i > 0 && ((s[i - 1] === a && s[i + 1] === b) || (s[i - 1] === b && s[i + 1] === a)); };
+ok('fzqy = 前屿, on line 2 (五里亭–上洋) and line 4 (后屿–光明港)', FZ_STATIONS.fzqy.zh === '前屿' && on(2, 'fzwlt', 'fzsy') && on(4, 'fzhoy', 'fzgmg'));
+ok('exit B → 福马路 / 凤坂河, line 2, attr fzriver, verified:false', X && X.n === 'B' && X.line === 2 && X.road === '福马路' && X.attr === 'fzriver' && X.verified === false && X.to[0] === '凤坂河' && X.toEn[0] === 'Fengban River', X);
+ok('exit table rows A / B / D / F (官网 2023-09, no C), B mentions 凤坂河', (FZ_EXIT_TABLE.fzqy || []).map(r => r[0]).join() === 'A,B,D,F' && FZ_EXIT_TABLE.fzqy[1][1].includes('凤坂河'), FZ_EXIT_TABLE.fzqy);
+ok('kiosk → net e', R.netOfKiosk('fzqy') === 'e');
+R.useNet('e');
+const K = R.KIOSKS.fzqy, fb = R.FZR.rivers.fb.p, cl = []; for (let i = 0; i < fb.length; i += 2) cl.push([fb[i], fb[i + 1]]);
+ok('kiosk exists, exit B, no pier', K && K.n === 'B' && K.pier === null, K);
+const dSeg = (px, pz, [ax, az], [bx, bz]) => { const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz))); return Math.hypot(px - ax - vx * t, pz - az - vz * t); };
+const dCL = (x, z) => Math.min(...cl.slice(0, -1).map((p, i) => dSeg(x, z, p, cl[i + 1])));
+const B1 = R.FZR.bridges.find(b => b.id === 'fb1');
+ok('kiosk on the 凤坂河 east bank, just north of 福马路桥 (fb1), 3–10 m from the water', K && B1 && B1.name === '福马路' && K.x > B1.x && K.z > B1.z && K.z - B1.z < 30 && dCL(K.x, K.z) - 12 > 3 && dCL(K.x, K.z) - 12 < 14, { K, d: K && dCL(K.x, K.z) - 12 });
+ok('kiosk footprint (±2.9, -6.8..0.7) + mouth (+z 3 m) on flat dry land', [[-2.9, -6.8], [2.9, -6.8], [-2.9, 0.7], [2.9, 0.7], [0, -3], [0, 1.5], [0, 3], [-1.5, 2], [1.5, 2]].every(([dx, dz]) => R.isLand(K.x + dx, K.z + dz) && !R.isWater(K.x + dx, K.z + dz)));
+const inHouse = h => { for (let x = K.x - 4.9; x <= K.x + 4.9; x += 0.5) for (let z = K.z - 8.8; z <= K.z + 5; z += 0.5) { const dx = x - h.x, dz = z - h.z, u = dx * h.t[0] + dz * h.t[1], v = dx * h.f[0] + dz * h.f[1]; if (Math.abs(u) < h.w / 2 && Math.abs(v) < h.d / 2) return true; } return false; };
+ok('no tree / house / lamp in the kiosk box or its +z mouth', !R.FZR.trees.some(t => t[5] !== 'gone' && Math.abs(t[0] - K.x) < 5 && t[1] > K.z - 8 && t[1] < K.z + 5) && !R.FZR.houses.some(h => !h.gone && inHouse(h)) && !R.FZR.b3.lamps.some(l => Math.abs(l[0] - K.x) < 4 && l[1] > K.z - 8 && l[1] < K.z + 4));
+ok('other kiosks unchanged (斗门 C / 东门 C / 光明港 D / 鳌峰洲 A / 罗汉山 B)', JSON.stringify(['fzdm', 'fzdmn', 'fzgmg', 'fzafz', 'fzlhs'].map(c => R.KIOSKS[c])) === JSON.stringify([{ code: 'fzdm', n: 'C', x: 360.34, z: 332.55, pier: 'wq' }, { code: 'fzdmn', n: 'C', x: 475.03, z: 11.68, pier: 'dmn' }, { code: 'fzgmg', n: 'D', x: 1094.04, z: -747.95, pier: 'gmg' }, { code: 'fzafz', n: 'A', x: 1066.13, z: -751.66, pier: 'gmg' }, { code: 'fzlhs', n: 'B', x: 320.0, z: 1019.0, pier: null }]));
+ok('walk only: routes B + D unchanged, no new piers', Object.keys(R.ROUTES).join() === 'B,D' && R.PIERS.length === 7);
+const B2 = R.FZR.bridges.find(b => b.id === 'fb2');
+ok('前屿西路桥 (fb2) within 160 m', B2 && B2.name === '前屿西路' && Math.hypot(B2.x - K.x, B2.z - K.z) < 160, B2 && Math.hypot(B2.x - K.x, B2.z - K.z));
+const fsrc = fs.readFileSync(new URL('../../js/world/fzRiver.js', import.meta.url), 'utf8');
+ok('kiosk sign names 前屿', /fzqy: '前屿'/.test(fsrc));
+console.log(fails.length ? `FAIL ${fails.length}` : 'ALL PASS');
+process.exit(fails.length ? 1 : 0);

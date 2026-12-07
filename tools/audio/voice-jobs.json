@@ -15570,16 +15570,28 @@
   "file": "voice/fz-doorsClosing-en.mp3"
  },
  {
-  "id": "voice.fz.boat.depart.lmh.zh",
+  "id": "voice.fz.boat.lock.xihu.zh",
   "lang": "zh",
-  "text": "欢迎乘坐内河游船A线，本船开往黎明湖码头。",
-  "file": "voice/fz-boat-depart-lmh-zh.mp3"
+  "text": "船只正在通过西湖船闸，请坐稳。",
+  "file": "voice/fz-boat-lock-xihu-zh.mp3"
  },
  {
-  "id": "voice.fz.boat.depart.lmh.en",
+  "id": "voice.fz.boat.lock.xihu.en",
   "lang": "en",
-  "text": "Welcome aboard Inland River Boat Line A. This boat is bound for Liming Lake Pier.",
-  "file": "voice/fz-boat-depart-lmh-en.mp3"
+  "text": "The boat is passing through the West Lake lock. Please stay seated.",
+  "file": "voice/fz-boat-lock-xihu-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.depart.smc.zh",
+  "lang": "zh",
+  "text": "欢迎乘坐内河游船A线，本船开往市民服务中心码头。",
+  "file": "voice/fz-boat-depart-smc-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.depart.smc.en",
+  "lang": "en",
+  "text": "Welcome aboard Inland River Boat Line A. This boat is bound for Civic Center Pier.",
+  "file": "voice/fz-boat-depart-smc-en.mp3"
  },
  {
   "id": "voice.fz.boat.next.xsg.zh",
@@ -15654,16 +15666,112 @@
   "file": "voice/fz-boat-arrive-xsg-en.mp3"
  },
  {
-  "id": "voice.fz.boat.arrive.lmh.end.zh",
+  "id": "voice.fz.boat.next.smc.zh",
   "lang": "zh",
-  "text": "黎明湖码头到了，这里是本线终点。请带好随身物品，小心上岸。",
-  "file": "voice/fz-boat-arrive-lmh-end-zh.mp3"
+  "text": "下一站，市民服务中心码头。",
+  "file": "voice/fz-boat-next-smc-zh.mp3"
  },
  {
-  "id": "voice.fz.boat.arrive.lmh.end.en",
+  "id": "voice.fz.boat.next.smc.en",
   "lang": "en",
-  "text": "We have arrived at Liming Lake Pier, the end of this line. Please take your belongings and mind your step.",
-  "file": "voice/fz-boat-arrive-lmh-end-en.mp3"
+  "text": "The next stop is Civic Center Pier.",
+  "file": "voice/fz-boat-next-smc-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.lmh.zh",
+  "lang": "zh",
+  "text": "黎明湖码头到了。上岸请小心脚下。",
+  "file": "voice/fz-boat-arrive-lmh-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.lmh.en",
+  "lang": "en",
+  "text": "We have arrived at Liming Lake Pier. Please mind your step.",
+  "file": "voice/fz-boat-arrive-lmh-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.smc.end.zh",
+  "lang": "zh",
+  "text": "市民服务中心码头到了，这里是本线终点。请带好随身物品，小心上岸。",
+  "file": "voice/fz-boat-arrive-smc-end-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.smc.end.en",
+  "lang": "en",
+  "text": "We have arrived at Civic Center Pier, the end of this line. Please take your belongings and mind your step.",
+  "file": "voice/fz-boat-arrive-smc-end-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.c.depart.shw.zh",
+  "lang": "zh",
+  "text": "欢迎乘坐内河游船C线，本船开往上海西码头。",
+  "file": "voice/fz-boat-c-depart-shw-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.c.depart.shw.en",
+  "lang": "en",
+  "text": "Welcome aboard Inland River Boat Line C. This boat is bound for Shanghai West Pier.",
+  "file": "voice/fz-boat-c-depart-shw-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.next.shw.zh",
+  "lang": "zh",
+  "text": "下一站，上海西码头。",
+  "file": "voice/fz-boat-next-shw-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.next.shw.en",
+  "lang": "en",
+  "text": "The next stop is Shanghai West Pier.",
+  "file": "voice/fz-boat-next-shw-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.xsgc.end.zh",
+  "lang": "zh",
+  "text": "西水关码头到了，这里是本线终点。请带好随身物品，小心上岸。",
+  "file": "voice/fz-boat-arrive-xsgc-end-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.xsgc.end.en",
+  "lang": "en",
+  "text": "We have arrived at Xishuiguan Pier, the end of this line. Please take your belongings and mind your step.",
+  "file": "voice/fz-boat-arrive-xsgc-end-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.c.depart.xsgc.zh",
+  "lang": "zh",
+  "text": "欢迎乘坐内河游船C线，本船开往西水关码头。",
+  "file": "voice/fz-boat-c-depart-xsgc-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.c.depart.xsgc.en",
+  "lang": "en",
+  "text": "Welcome aboard Inland River Boat Line C. This boat is bound for Xishuiguan Pier.",
+  "file": "voice/fz-boat-c-depart-xsgc-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.shw.end.zh",
+  "lang": "zh",
+  "text": "上海西码头到了，这里是本线终点。请带好随身物品，小心上岸。",
+  "file": "voice/fz-boat-arrive-shw-end-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.shw.end.en",
+  "lang": "en",
+  "text": "We have arrived at Shanghai West Pier, the end of this line. Please take your belongings and mind your step.",
+  "file": "voice/fz-boat-arrive-shw-end-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.xfer.shw.zh",
+  "lang": "zh",
+  "text": "换乘地铁宁化站，请从 A 口出站。",
+  "file": "voice/fz-boat-xfer-shw-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.xfer.shw.en",
+  "lang": "en",
+  "text": "For Metro Ninghua Station, please use Exit A.",
+  "file": "voice/fz-boat-xfer-shw-en.mp3"
  },
  {
   "id": "voice.fz.boat.b.depart.gmg.zh",
@@ -15808,6 +15916,66 @@
   "lang": "en",
   "text": "We have arrived at Guangminggang Pier, the end of this line. Please take your belongings and mind your step.",
   "file": "voice/fz-boat-arrive-gmg-end-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.d.depart.kq.zh",
+  "lang": "zh",
+  "text": "欢迎乘坐内河游船D线，本船开往魁岐停靠点。",
+  "file": "voice/fz-boat-d-depart-kq-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.d.depart.kq.en",
+  "lang": "en",
+  "text": "Welcome aboard Inland River Boat Line D. This boat is bound for Kuiqi Stop.",
+  "file": "voice/fz-boat-d-depart-kq-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.next.kq.zh",
+  "lang": "zh",
+  "text": "下一站，魁岐停靠点。",
+  "file": "voice/fz-boat-next-kq-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.next.kq.en",
+  "lang": "en",
+  "text": "The next stop is Kuiqi Stop.",
+  "file": "voice/fz-boat-next-kq-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.gmgD.end.zh",
+  "lang": "zh",
+  "text": "光明港码头到了，这里是本线终点。请带好随身物品，小心上岸。",
+  "file": "voice/fz-boat-arrive-gmgD-end-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.gmgD.end.en",
+  "lang": "en",
+  "text": "We have arrived at Guangminggang Pier, the end of this line. Please take your belongings and mind your step.",
+  "file": "voice/fz-boat-arrive-gmgD-end-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.d.depart.gmgD.zh",
+  "lang": "zh",
+  "text": "欢迎乘坐内河游船D线，本船开往光明港码头。",
+  "file": "voice/fz-boat-d-depart-gmgD-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.d.depart.gmgD.en",
+  "lang": "en",
+  "text": "Welcome aboard Inland River Boat Line D. This boat is bound for Guangminggang Pier.",
+  "file": "voice/fz-boat-d-depart-gmgD-en.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.kq.end.zh",
+  "lang": "zh",
+  "text": "魁岐停靠点到了，这里是本线终点。请带好随身物品，小心上岸。",
+  "file": "voice/fz-boat-arrive-kq-end-zh.mp3"
+ },
+ {
+  "id": "voice.fz.boat.arrive.kq.end.en",
+  "lang": "en",
+  "text": "We have arrived at Kuiqi Stop, the end of this line. Please take your belongings and mind your step.",
+  "file": "voice/fz-boat-arrive-kq-end-en.mp3"
  },
  {
   "id": "voice.xm.doorsClosing.zh",

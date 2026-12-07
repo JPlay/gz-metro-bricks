@@ -14,6 +14,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export class Render {
   constructor(engine, scene, cam) {
     this.engine = engine; this.scene = scene; this.cam = cam; this.tier = -1; this.indoor = 0; this.indoorTarget = 0; this.probes = [];
+    Render.active = this; this.night = null;   // 3C：街区（福州内河）通过 Render.active.setNight 切夜景；null = 白天（原代码路径）
     scene.clearColor = new B.Color4(0.62, 0.78, 0.92, 1);
     // 原版环境贴图：升级画质（默认）用 env_day 代替，只有 ?mode=orig / ?no-env 才下载
     this._env = null; this.envPending = !CONFIG.gfxOrig; if (CONFIG.gfxOrig) scene.environmentTexture = this.env; scene.environmentIntensity = 1.0;
@@ -70,12 +71,14 @@ export class Render {
     const want = f > 0.5 && eIn ? eIn : eOut; if (want && s.environmentTexture !== want) s.environmentTexture = want;
     this.sky.setEnabled(f < 0.98);
     this.updateFog();
+    if (this.night) this.applyNight(1 - f);
   }
   get env() { if (!this._env) { this._env = B.CubeTexture.CreateFromPrefilteredData('vendor/env/environmentSpecular.env', this.scene); this._env.name = 'env'; } return this._env; }
-  /** 天空贴图切换（原版 sky.jpg / 升级 sky_day / sky_dusk；缓存，切换瞬时） */
+  /** 天空贴图切换（原版 sky.jpg / 升级画质的白天·夕阳天空；缓存，切换瞬时） */
   setSky(url) {
     let t = this.skyTex[url];
     if (!t) { t = this.skyTex[url] = new B.Texture(url, this.scene, false, false, B.Texture.TRILINEAR_SAMPLINGMODE); t.coordinatesMode = B.Texture.FIXED_EQUIRECTANGULAR_MODE; t.level = 1.0; }
+    if (this.night && this._day) { this._day.skyTex = t; return; }   // 夜景中：白天天空换了只记下，回白天时再用
     if (this.skyMat.emissiveTexture !== t) this.skyMat.emissiveTexture = t;
   }
   /** 隧道雾（原版）/ 户外薄雾（升级 Demo）/ 无雾 */
@@ -101,6 +104,31 @@ export class Render {
       else { this.pipeline.samples = q.msaa || 1; this.pipeline.fxaaEnabled = !(q.msaa > 1); this.pipeline.bloomEnabled = !!q.bloom; this.pipeline.bloomWeight = q.bloom || 0; this.pipeline.bloomKernel = q.bloomKernel || 32; }
     }
   }
+  /** 3C 夜景：在白天的户外 / 室内插值之上，按户外权重 w 再插到夜里的灯光（没有点光源 / 聚光灯） */
+  applyNight(w) {
+    const N = this.night, h = this.hemi, sun = this.sun, C = (a) => new B.Color3(a[0], a[1], a[2]);
+    h.intensity = lerp(h.intensity, N.hemi, w); h.diffuse = B.Color3.Lerp(h.diffuse, C(N.hemiColor), w); h.groundColor = B.Color3.Lerp(h.groundColor, C(N.hemiGround), w);
+    sun.intensity = lerp(sun.intensity, N.moon, w); sun.diffuse = B.Color3.Lerp(sun.diffuse, C(N.moonColor), w);
+    const d = B.Vector3.Lerp(sun.direction.clone(), new B.Vector3(N.moonDir[0], N.moonDir[1], N.moonDir[2]).normalize(), w).normalize(); sun.direction.copyFrom(d);
+    this.scene.environmentIntensity = lerp(this.scene.environmentIntensity, N.env, w);
+  }
+  /** 3C：cfg = js/game/night.js NIGHT.render 切夜景；null = 回白天（天空贴图、clearColor、阴影、灯光全部原样还原） */
+  setNight(cfg) {
+    const s = this.scene, sm = this.sky.material;
+    if (cfg && !this.night) {
+      this._day = { clear: s.clearColor.clone(), skyTex: sm.emissiveTexture };
+      if (!this._nightSky || this._nightSkyUrl !== cfg.sky) {
+        const t = this._nightSky = new B.Texture(cfg.sky, s, false, false, B.Texture.TRILINEAR_SAMPLINGMODE); t.coordinatesMode = B.Texture.FIXED_EQUIRECTANGULAR_MODE; t.level = 1.0; this._nightSkyUrl = cfg.sky;
+      }
+      sm.emissiveTexture = this._nightSky; s.clearColor = new B.Color4(cfg.clear[0], cfg.clear[1], cfg.clear[2], 1);
+    } else if (!cfg && this.night) {
+      const D = this._day; sm.emissiveTexture = D.skyTex; s.clearColor = D.clear; this._day = null;
+    }
+    this.night = cfg || null;
+    this.applyZone(this.indoor);
+    const v = !!this.wantShadows && !this.noSunShadow && !this.night; if (this.sun.shadowEnabled !== v) this.sun.shadowEnabled = v;
+    if (this.onNight) this.onNight(!!this.night);   // 升级画质（gfx.js）：夜里关日照投影 / 着色器增强（它们按白天的太阳方向算）
+  }
   /** 室内影棚环境贴图：首屏之后空闲时再加载（不占加载时间） */
   preloadIndoor() {
     if (this.envInGet) { if (!this.envInO) this.envInGet(); return; }   // 升级画质：站内用 env_indoor（第一次进站内才下载）
@@ -117,12 +145,12 @@ export class Render {
   }
   addShadowCaster(m) { this.sg.addShadowCaster(m, false); }
   /** 地下车站里关掉太阳阴影（地下没有太阳；人物脚下有圆形影子），省掉阴影贴图那一遍的绘制 */
-  setSunShadow(on) { this.noSunShadow = !on; const v = !!this.wantShadows && on; if (this.sun.shadowEnabled !== v) this.sun.shadowEnabled = v; }
+  setSunShadow(on) { this.noSunShadow = !on; const v = !!this.wantShadows && on && !this.night; if (this.sun.shadowEnabled !== v) this.sun.shadowEnabled = v; }
   setTier(t, quality) {
     if (t === this.tier) return; this.tier = t;
     const q = quality[t], dpr = window.devicePixelRatio || 1, s = this.scene;
     this.engine.setHardwareScalingLevel(1 / Math.min(dpr, q.scale));
-    this.wantShadows = !!q.shadows; this.sun.shadowEnabled = this.wantShadows && !this.noSunShadow;
+    this.wantShadows = !!q.shadows; this.sun.shadowEnabled = this.wantShadows && !this.noSunShadow && !this.night;
     setNormalMaps(!!q.normals);
     // 后期（画质 Demo 的「锐利原生抗锯齿」会整个关掉，见 setNoPost）
     this._q = q; this.applyPost(q); void s;

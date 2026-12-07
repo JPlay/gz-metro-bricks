@@ -3,6 +3,7 @@
  * main.js 只调用一次 installBrother(...)，其余都在这几个新模块里（不改 hero.js / player.js）。
  */
 import { CharSelect, CHARS, applyCharacter, savedChar, saveChar, makePerson } from './character.js';
+import { readSave, cityParam } from './save.js';
 import { pressable } from './input.js';
 import { FoodCtl } from './food.js';
 const B = window.BABYLON;
@@ -28,7 +29,13 @@ export function installBrother(deps) {
   const start = CHARS[forced] ? forced : (savedChar() || 'xingxing');
   if (CHARS[forced]) saveChar(forced);
   applyCharacter(player, start, R);
-  if (!navigator.webdriver || qs.get('select') === '1') { if (!CHARS[forced]) sel.show(savedChar() || null); }
+  // 有存档 / ?start= / ?char=：不弹选角台，直接续玩。新开局才弹出（城市卡 + 明明/星星）；?city= 只跳过选城市。
+  const fresh = !readSave() && !qs.get('start');
+  const wantSel = (!navigator.webdriver || qs.get('select') === '1') && !CHARS[forced] && fresh;
+  if (wantSel) {
+    const forcedCity = cityParam();
+    sel.show(savedChar() || null, { cities: !forcedCity, city: forcedCity || 'gz' });
+  }
   // —— 明明见到车站工作人员（客服中心）：站定敬礼，工作人员挥手 ——
   let saluted = false;
   scene.onBeforeRenderObservable.add(() => {
@@ -43,7 +50,7 @@ export function installBrother(deps) {
     }
   });
   Object.assign(api, {
-    select: sel, show: () => sel.show(player.charKind), pick: k => sel.pick(k), confirm: () => sel.confirm(),
+    select: sel, show: () => sel.show(player.charKind), pick: k => sel.pick(k), pickCity: c => sel.pickCity(c), confirm: () => sel.confirm(),
     setChar: k => { applyCharacter(player, k, R); saveChar(k); api.food && api.food.onChar(k); },
     info: () => ({ char: player.charKind, select: sel.info(), food: api.food ? api.food.info() : null, saluted })
   });

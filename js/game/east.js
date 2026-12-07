@@ -429,11 +429,32 @@ export class EastCtl {
     this.hud.toast('到站：' + CITIES[R.dest].stn, 2400);
     this.events.emit('emu', { phase: 'arrive', dest: R.dest }); this.events.emit('ride', { phase: 'arriveRail', to: R.dest });
   }
+  /** 只坐地铁到福州南 / 厦门北时，国铁站房可能还没建、cur 也还没有。接上以后走上换乘楼梯才能进出国铁出站层和广场。 */
+  hookRailMetro() {
+    for (const [side, r] of Object.entries(this.rails)) {
+      const Mt = r.metro();
+      if (!Mt || Mt.code !== r.rail || !Mt.station) continue;
+      this.side = side;
+      if (side === 'xm' && !this.xmn) this.xmn = new XmnPlatform(this.scene);
+      const plat = side === 'fz' ? r.plat(true) : r.plat();
+      if (plat && plat.mode !== 'solo') plat.show('solo');
+      if (plat && plat.station) {
+        const need = this.player.position.y > -10 || (this.player.position.x - r.O.x) < -60;
+        plat.station.setEnabled(need);
+        if (plat.station.onArea) plat.station.onArea('metro');
+        if (plat.solo && plat.solo.root) plat.solo.root.setEnabled(false);
+      }
+      this.cur = { st: this.getStation(), loc: r.mloc, area: 'metro' };
+      return true;
+    }
+    return false;
+  }
   update(dtWall = 0.016) {
     const st = this.getStation(), pl = this.player, p = pl.position;
     if (this.ride) this.tick(dtWall);
     if (this.doorOpenT > 0 && this.interior) { this.doorOpenT -= dtWall; if (this.doorOpenT < 1.25 && !this._openSfx) { this._openSfx = true; this.Audio.sfx('doorOpen'); } this.interior.setDoor(Math.max(0, this.doorOpenT / 1.25)); if (this.doorOpenT <= 0) this._openSfx = false; }
     if (this.fastBtn) { const show = !!(this.ride && this.ride.t > 4 && this.cur && this.cur.loc === 'car'); if (this.fastBtn.hidden === show) this.fastBtn.hidden = !show; }
+    if (!this.cur) this.hookRailMetro();
     if (!this.cur) {
       if (this.interior && this.interior.active) this.interior.setEnabled(false);
       if (!st || !st.gze || pl.seat || p.y < -1 || p.y > 2 || p.x > 400) return null;
@@ -441,7 +462,7 @@ export class EastCtl {
       if (p.z < GZE.edge - 0.05) { const d = EMU.doors.find(d => Math.abs(p.x - d.x) < 0.55); if (d) this.enter(st, d); }
       return null;
     }
-    if (st !== this.cur.st) { this.interior.setEnabled(false); for (const r of Object.values(this.rails)) { const P = r.plat(); if (P) P.show(null); } this.closePicker(); this.ride = null; this.cur = null; return null; }
+    if (st !== this.cur.st) { if (this.interior) this.interior.setEnabled(false); for (const r of Object.values(this.rails)) { const P = r.plat(); if (P) P.show(null); } this.closePicker(); this.ride = null; this.cur = null; return null; }
     if (this.cur.loc === 'car') {
       // 坐下（车停着、门开着）→ 关门开车
       if (!pl.seat) { this.needStand = false; this.closePicker(); }
@@ -467,21 +488,30 @@ export class EastCtl {
           Mt.exitToRailway(pl, true); this.cur.loc = r.loc; this.cur.area = 'passage';
           this.hud.toast(r.stn[0] + ' · 换乘地铁通道', 1800);
         }
-        // 楼梯 / 换乘通道西段（x < -60）才需要国铁站房（站厅地面、楼梯上半段）；站台上关掉省 draw
-        if (Mt && Mt.code === r.rail && plat && plat.station) { const on = lx < -60; if (plat.station.root.isEnabled() !== on) plat.station.setEnabled(on); }
+        // 人在换乘站地铁：靠近西段楼梯或已经上到出站层 / 广场时打开国铁站房（有地面，不会走进空洞）；
+        // 还在站台深处时关掉，避免地铁站台 + 整座站房一起画，超出 iPad 预算。
+        if (Mt && Mt.code === r.rail && plat && plat.station) {
+          const need = p.y > -10 || lx < -60;
+          if (plat.station.root.isEnabled() !== need) plat.station.setEnabled(need);
+        }
         // 人已经坐上地铁离开换乘站：关掉国铁站台，但保留 side 方便回程
         if (Mt && Mt.code && Mt.code !== r.rail && plat) plat.show(null);
       }
     }
     return null;
   }
-  /** HUD 左上角：动车里 / 厦门北站台上显示车次和站名（不是地铁线路） */
+  /** HUD 左上角：动车里 / 国铁站房显示车次和站名（不是地铁线路） */
   railHud() {
     if (!this.cur) return null;
     const rl = this.railLoc();
     if (rl) { const A = rl.A[this.cur.area];
       return { badge: '国铁', zh: rl.stn[0] + (A ? ' · ' + A[0] : ''), en: rl.stn[1] + (A ? ' · ' + A[1] : ''), color: '#1F5F8B' }; }
-    const R = this.ride, trip = R ? R.trip : this.interior.trip;
+    // 纯地铁到达时 hookRailMetro 会把 cur.loc 设成 mloc（fzmetro / xmmetro），此时还没有动车 interior。
+    // 以前落到 this.interior.trip，每帧 pageerror（reading 'trip'），主循环后半截停掉，下楼会卡住。
+    // 返回 null，让主循环走地铁 HUD。
+    if (Object.values(this.rails).some(r => r.mloc === this.cur.loc)) return null;
+    const R = this.ride, trip = R ? R.trip : (this.interior && this.interior.trip);
+    if (!trip) return null;
     if (R && R.phase !== 'closing') return { badge: trip.train, zh: '复兴号 ' + EMU.car + ' 车', en: `${trip.fromEn} → ${trip.toEn}`, color: '#D3121A', next: { zh: trip.to, en: trip.toEn } };
     return { badge: trip.train, zh: CITIES[this.side].stn, en: CITIES[this.side].stnEn, color: '#D3121A' };
   }

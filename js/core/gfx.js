@@ -80,11 +80,13 @@ export class Gfx {
   setLight(l) { this.state.light = l === 'dusk' ? 'dusk' : 'day'; if (this.state.mode !== 'up') this.state.mode = 'up'; this.apply(); }
   setFeature(k, v) { this.state.f[k] = !!v; this.apply(); }
   /** 画质档位变了（main.js applyQuality）：只改 uniform 级参数，不触发重编译 */
+  /** 夜景（福州内河 3C）：日照投影和着色器增强按白天太阳方向算，夜里关掉（只改 uniform）；回白天再开，投影图由 shadowTick 重烘 */
+  setNight(on) { on = !!on; if (on === !!this.night) return; this.night = on; this.applyTierParams(); }
   setTier(t) { this.tier = t; this.applyTierParams(); this.applyMats(); }
   applyTierParams() {
     const T = this.T;
     GS.taps = T.taps; GS.noise = T.noise; GS.water.dual = T.dual;
-    GS.shadow = this.want('shadow') && T.shadow ? 1 : 0; GS.shader = this.want('shader') && T.shader ? 1 : 0;
+    GS.shadow = !this.night && this.want('shadow') && T.shadow ? 1 : 0; GS.shader = !this.night && this.want('shader') && T.shader ? 1 : 0;
     if (!GS.shadow) this.dropShadow();
   }
   /** 应用当前状态（材质 / 天空 / 环境 / 灯光 / 雾 / 后期 / 水 / 插件 define）；正常游玩只在启动时调一次 */

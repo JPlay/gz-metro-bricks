@@ -12034,5 +12034,197 @@
     "style": "cosy",
     "model": "cosyvoice-v2",
     "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.lock.xihu.zh": {
+    "fp": "877f2120658d44cb0503abb1fbb5332ce8c4f2b1caa51cd0a5f2699aaa575eef",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.lock.xihu.en": {
+    "fp": "0726b9b72ce08531e81e4115dbd6112170eba0ac7a7a3f9cbb6be4c34d9b8852",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.next.smc.en": {
+    "fp": "7105212138be17dc9bbe53a72b5210dc1727cbb51f43644331752244f67d6814",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.depart.smc.zh": {
+    "fp": "d0751eb47f357ae52420fdeab91dbfd16a911bc2d80f09afe8bb017c64fdb711",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.depart.smc.en": {
+    "fp": "00a71f97c31ad206526db05500a9b9a549f38d492e4fd76dd46ca7466f9db283",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.next.smc.zh": {
+    "fp": "2307cb697ac49f7f42a7422bbba063f60bdd35a96a02eaca5be515556939e3ed",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.lmh.zh": {
+    "fp": "18487ad16c0acfcf4a459598e891fafefb9e53c3bab15d7940fc3d87c64c6ccc",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.lmh.en": {
+    "fp": "3cb151f9fafbec91144e361b6b0132cb31939434cdd13c2277c8eda358283b83",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.smc.end.zh": {
+    "fp": "dbd9986a3055264aed635673e928335ce3067dd539357105d50b93edf436708e",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.smc.end.en": {
+    "fp": "4418f96b2dfacbb9dfd42748806ecb4b744cfa0f9cdbed13141352d4b6fc821d",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.next.shw.zh": {
+    "fp": "5da0d4b89fde7c62dac1bc873307ff3dde3ab3124007a8b415e66a2be6684add",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.next.shw.en": {
+    "fp": "444b30b0fd7669bb15b1b49d42b85b5a8bd7788026e88af2dfc2f716586e70e9",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.c.depart.shw.en": {
+    "fp": "ff6247280516d445228f3b6dbad419b6809444ecd6116cb077ad964e4d09130d",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.c.depart.shw.zh": {
+    "fp": "82e21013334a1b2fca4a3363488b4a61f4775bed8d6302a4d0a487014968a059",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.c.depart.xsgc.zh": {
+    "fp": "31b8001aaaa2c9ff6af548bc9f33b673998a35f236740b5e87b6926b70862ad3",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.xsgc.end.en": {
+    "fp": "347098fa4a2458e0a6216021ab003a9197a49f3012fc1f93fde52ef531f65cb1",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.xsgc.end.zh": {
+    "fp": "8a8d96ee458a44083cf93ffec0c0d36a081f7e7ae4f73054fe6b6805714d250d",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.c.depart.xsgc.en": {
+    "fp": "95de32087d4ce49e5cc48d6152259dc24dbac8728e4a1645a3e0b36c3d010e80",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.xfer.shw.zh": {
+    "fp": "b211c5fed3b49f23a86e89f7891c8efe385a06ec959b47c22801a316e0879f38",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.shw.end.zh": {
+    "fp": "63b59e9febe529cc6e59f47ea43dfe73a31d0a0d3e5229be9491f7a8a202ae7d",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.shw.end.en": {
+    "fp": "7c15c61afd8e8cab53129619bb7c00820dc2b0399b6e376224c51ce17ed8a2b5",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.xfer.shw.en": {
+    "fp": "32ba2903c1415f7d49ebaccb10b7ccfb03cb13ed9247970e3a52aa7b5379eac0",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.d.depart.kq.en": {
+    "fp": "1238a02df50cb25b68ce1941ce8d0ee5d1fa94549054ee3de044c88b147f7871",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.d.depart.kq.zh": {
+    "fp": "77487e319ca56148d261fa2d2b6d4fe781baa5f8acfe73d9cfad921a749da711",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.d.depart.gmgD.zh": {
+    "fp": "43c2e67cd59ee21d3d26e59a2c3930659411875f7f7d0a92544c447a710000d8",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.d.depart.gmgD.en": {
+    "fp": "e43c3829dcc30cced3739770ecbaba1ec4cf86d533a106d2161113438746554a",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.next.kq.en": {
+    "fp": "61fe59908cf13b4d70fcb17c0379f2522193822953c29f9d3cdb76436cf082b1",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.next.kq.zh": {
+    "fp": "b5f02561f21ddf8fe4869222fe6a19b35116e34895963344b4bf09a3a7c8afbf",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.kq.end.zh": {
+    "fp": "ab3e96c952547790c2206265aa1bc4d8fe158eb2e0d6cc1e6241b4abaec9d4fe",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.kq.end.en": {
+    "fp": "ecb3af421140159ec9be1d38f6fb69169db29f76f79924c620a3c8d3b07f4dd3",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.gmgD.end.en": {
+    "fp": "6e8030d44fa45d1332ba01dc723c0f66b808628a839cae38d640c7eb29320907",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
+  },
+  "voice.fz.boat.arrive.gmgD.end.zh": {
+    "fp": "9ec16566de820d7b977d56176b6d32cafdbd03758556ba2fd88f605454c3de52",
+    "style": "cosy",
+    "model": "cosyvoice-v2",
+    "voice": "longxiaobai_v2"
   }
 }

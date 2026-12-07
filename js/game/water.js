@@ -5,7 +5,7 @@
 import { pressable, hudHit } from './input.js';
 import { FZ_ATTR_HOLES } from '../world/fzAttr.js';
 
-const FZ_SURFACE = { fzdd: -2.6, fzxm: -0.45 };
+const FZ_SURFACE = { fzdd: -2.6 };
 
 function inBox(lx, lz, box) {
   const [x0, x1, z0, z1] = box;
@@ -82,7 +82,9 @@ export function installShore({ player, hud, Audio }) {
     const wet = streetWaterAt(p, street);
     // 内河街区：岸顶以下也有能站的地方（台阶、浮码头、船），只有真的在水面上才算落水；坐着（坐船）永远不算
     const river = !!(street && typeof street.waterAt === 'function');
-    const inHole = !inTunnel && onStreet && p.y < -0.15 && (!river || (!player.seat && !!wet && p.y < wet.surfaceY + 0.8));
+    // 只有真的站在登记过的水面坑 / 内河水面上才算落水；广州站口楼梯（station.zoneOf 在 y>-3 也报 street）不能当成河，
+    // 否则楼梯上会冒「回到岸上」、人被托在 -2.55 卡住下不去（12/4 公园前）
+    const inHole = !inTunnel && onStreet && p.y < -0.15 && !!wet && (!river || (!player.seat && p.y < wet.surfaceY + 0.8));
     if (!inHole) {
       held = null;
       if (btn) btn.hidden = true;

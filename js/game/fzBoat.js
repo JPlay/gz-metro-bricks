@@ -7,36 +7,42 @@
  *   报站只有普通话 + 英语（小美：游船广播不播福州话）。
  */
 import { Kit } from '../world/kit.js';
-import { hex } from '../core/geo.js';
-import { WY, BOAT, STOPS, ROUTE, routePose, goStep, BOAT_DWELL, BOAT_STAY } from '../data/fz-river.js';
+import { hex, Geo } from '../core/geo.js';
+import { WY, BOAT, STOPS, ROUTE, ROUTE_ID, routePose, boatStep, levelAtS, LOCK, LOCK_STATE, BOAT_DWELL, BOAT_STAY, withRoute } from '../data/fz-river.js';
 export { BOAT_DWELL };
 import { say } from '../audio/announcements.js';
-import { fzBoatDepartSegs, fzBoatArriveSegs } from '../data/phrases.js';
+import { fzBoatDepartSegs, fzBoatArriveSegs, fzBoatLockSegs } from '../data/phrases.js';
 
 const B = window.BABYLON;
 const NO = { ao: false };
 
 export class FzBoat {
-  constructor(S, variant = 'red') {
-    this.S = S; this.scene = S.scene; this.variant = variant;
-    this.node = new B.TransformNode('fzBoat', this.scene); this.node.parent = S.kit.root;
+  /** rid = 船线 id（2C：a 网有 A、C 两条船线，各一条船）；船的每个入口都在自己的船线上跑（withRoute 换活绑定 ROUTE / STOPS / LOCK） */
+  constructor(S, variant = 'red', rid = ROUTE_ID) {
+    this.S = S; this.scene = S.scene; this.variant = variant; this.rid = rid;
+    for (const m of ['update', 'info', 'pose', 'setPlank', 'depart', 'arrive']) { const f = this[m].bind(this); this[m] = (...a) => withRoute(this.rid, () => f(...a)); }
+    withRoute(rid, () => this.init(S));
+  }
+  init(S) {
+    this.node = new B.TransformNode('fzBoat' + (this.rid === 'A' ? '' : this.rid), this.scene); this.node.parent = S.kit.root;
     this.kit = new Kit(this.scene, 'fzBoatKit', this.node);
     this.build();
     this.kit.finish(false);
     this.kit.meshes.forEach(m => { m.isPickable = false; m.receiveShadows = true; });
     // 起始：停在离出来的出口亭最近的码头
     // 1A：西洋 A 出来停黎明湖（终点）、西门 C 出来停西水关；1B：停在出口亭登记的码头（K.pier）
-    const kp = S.K.pier ? STOPS.findIndex(st => st.id === S.K.pier) : -1;
-    const start = kp >= 0 ? kp : S.K.code === 'fzxiy' ? STOPS.length - 1 : 1;
+    const kp = S.K.pier ? STOPS.findIndex(st => st.id === S.K.pier || (st.pier && st.pier.shared === S.K.pier)) : -1;   // 3A：D 线在光明港码头是共用泊位（gmgD），也算从这里出发
+    // 2C：C 线（两站）不在出口亭登记码头的线上时停在西水关（第 0 站）
+    const start = kp >= 0 ? kp : this.rid === 'C' ? 0 : S.K.code === 'fzxiy' ? STOPS.length - 1 : 1;
     this.i = start; this.s = STOPS[start].s; this.v = 0; this.dir = start === STOPS.length - 1 ? -1 : 1; this.phase = 'dock'; this.target = start; this.dwell = 0; this.t = 0;
-    this.faceK = this.dir; this.log = []; this.stats = { departs: 0, arrives: 0, calls: 0, maxStep: 0, maxYawStep: 0 };
+    this.lk = null; this.lkEv = null; this.y0 = levelAtS(this.s); this.faceK = this.dir; this.log = []; this.stats = { departs: 0, arrives: 0, calls: 0, maxStep: 0, maxYawStep: 0 };
     this.place(0);
   }
   /* ---------- 模型（船体局部：+z 船头，y=0 水面） ---------- */
   build() {
     const k = this.kit, P = k.solid, D = BOAT.deck, G = BOAT.gunwale, RU = BOAT.roofUnder;
     const wood = hex('#7A4E2D'), woodL = hex('#A57B4F'), dark = hex('#3B2A1E'), post = hex('#5A2E1E');
-    const canopy = hex(this.variant === 'white' ? '#F2EFE8' : '#C0392B'), trim = hex(this.variant === 'white' ? '#B3261E' : '#F4E6C8');
+    const canopy = hex(this.variant === 'white' ? '#F2EFE8' : '#C0392B'), trim = hex(this.rid === 'D' ? '#1F8A8A' : this.variant === 'white' ? '#B3261E' : '#F4E6C8');   // 3A 小美：D 线白篷配蓝绿（teal）垂边，和 B 线（白篷红边）一眼分开
     // 船体：中段 + 两头收窄（双头）
     P.box(0, (D - 0.3) / 2, 0, BOAT.beam, D + 0.3, 6.2, wood, 0, 0, 0, 1, NO);
     for (const e of [-1, 1]) { P.box(0, (D - 0.25) / 2 + 0.03, e * 3.45, BOAT.beam * 0.78, D + 0.2, 0.9, wood, 0, 0, 0, 1, NO); P.box(0, (D - 0.2) / 2 + 0.06, e * 3.92, BOAT.beam * 0.46, D + 0.1, 0.5, wood, 0, 0, 0, 1, NO); }
@@ -73,8 +79,19 @@ export class FzBoat {
       const lz = e * (L + 0.1);
       P.box(0, RU - 0.155, lz, 0.018, 0.17, 0.018, dark, 0, 0, 0, 1, NO);                       // 绳：横梁底 RU-0.08 → 灯笼顶盖
       P.box(0, RU - 0.245, lz, 0.1, 0.03, 0.1, hex('#C9A13B'), 0, 0, 0, 1, NO);                  // 顶盖
-      P.ellipsoid(0, RU - 0.37, lz, 0.2, 0.24, 0.2, hex('#D7262E'), 1);                          // 灯笼
+      const v0 = P.p.length / 3; P.ellipsoid(0, RU - 0.37, lz, 0.2, 0.24, 0.2, hex('#D7262E'), 1); (this.lanternV || (this.lanternV = [])).push([v0, P.p.length / 3]);   // 灯笼（3C：记下顶点范围，夜里点亮）
       P.box(0, RU - 0.51, lz, 0.025, 0.06, 0.025, hex('#C9A13B'), 0, 0, 0, 1, NO);               // 底穗
+    }
+    // 3A 小美：D 线船两头挡板外侧各一块小「D」牌（蓝绿底白字，双头船两头都是船头）——并进同一张漆面网格，不加绘制
+    if (this.rid === 'D') {
+      const teal = hex('#1F8A8A'), ink = hex('#F7F5EE'), py = (D + G) / 2;
+      this.plateV = []; this.plateInkV = [];
+      for (const e of [-1, 1]) {
+        const z0 = e * 4.012, z1 = e * 4.027, u = (uu, y, w, h) => P.box(-e * uu, py + y, z1, w, h, 0.012, ink, 0, 0, 0, 1, NO);   // 字面朝外：从船外看过去的右手 = 局部 −e·x
+        const v0 = P.p.length / 3; P.box(0, py, z0, 0.42, 0.36, 0.022, teal, 0, 0, 0, 1, NO); const v1 = P.p.length / 3; this.plateV.push([v0, v1]);
+        u(-0.075, 0, 0.05, 0.26); u(-0.02, 0.105, 0.1, 0.05); u(-0.02, -0.105, 0.1, 0.05); u(0.085, 0, 0.05, 0.15); u(0.05, 0.075, 0.05, 0.06); u(0.05, -0.075, 0.05, 0.06);
+        this.plateInkV.push([v1, P.p.length / 3]);   // 夜里「D」牌：底板微亮、白字亮（同一张夜间自发光小贴图的另两个像素，不加绘制）
+      }
     }
     // 碰撞：甲板 + 舷墙（中门留空）+ 两头 + 停靠时伸出去的跳板
     const c = (x, y, z, w, h, d, name) => k.col(x, y, z, w, h, d, { dynamic: true, name, parent: k.root });
@@ -92,14 +109,15 @@ export class FzBoat {
   place(dt) {
     const p = this.pose(), n = this.node, ox = n.position.x, oz = n.position.z, oyaw = n.rotation.y;
     this.t += dt; const bob = 0.012 * Math.sin(this.t * 1.4);
-    n.position.set(p.x, WY + bob, p.z); n.rotation.y = p.yaw;
+    this.y0 = levelAtS(this.s);   // 船所在水面（西湖 / 闸上游高 0.5 m，闸室里随水位）
+    n.position.set(p.x, this.y0 + bob, p.z); n.rotation.y = p.yaw;
     if (dt > 0) { this.stats.maxStep = Math.max(this.stats.maxStep, Math.hypot(p.x - ox, p.z - oz)); const dy = Math.abs(((p.yaw - oyaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI); this.stats.maxYawStep = Math.max(this.stats.maxYawStep, dy); }
     n.computeWorldMatrix(true); this.kit.root.computeWorldMatrix(true);
     for (const m of this.cols) m.computeWorldMatrix(true);
     for (const m of this.planks) if (m.isEnabled(false)) m.computeWorldMatrix(true);
     // 座位：朝行进方向（掉头时慢慢转过来）
     const want = this.dir; this.faceK += Math.max(-dt * 1.6, Math.min(dt * 1.6, want - this.faceK));
-    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), rx = fz, rz = -fx, R = this.S.kit.root.position, deck = WY + bob + BOAT.deck;
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), rx = fz, rz = -fx, R = this.S.kit.root.position, deck = this.y0 + bob + BOAT.deck;
     const face = p.yaw + Math.PI * (1 - this.faceK) / 2;   // faceK 1 = 朝 +s，-1 = 朝 -s，中间转过去
     for (const s of this.seats) {
       s.wx = R.x + p.x + rx * s.lx + fx * s.lz; s.wz = R.z + p.z + rz * s.lx + fz * s.lz; s.wy = deck; s.face = face;
@@ -109,7 +127,7 @@ export class FzBoat {
   /** W 坐标点是否在船上（落水判定当“干地”） */
   contains(x, z) { const p = this.pose(), dx = x - p.x, dz = z - p.z, u = dx * p.tx + dz * p.tz, v = dx * p.tz - dz * p.tx; return Math.abs(u) < BOAT.len / 2 + 0.15 && Math.abs(v) < BOAT.beam / 2 + 0.4; }
   seatNear(wp) {
-    if (wp.y < WY + 0.2 || wp.y > WY + 1.4) return null;
+    if (wp.y < this.y0 + 0.2 || wp.y > this.y0 + 1.4) return null;
     let best = null, bd = 0.95;
     for (const s of this.seats) if (s.free) { const d = Math.hypot(wp.x - s.wx, wp.z - s.wz); if (d < bd) { bd = d; best = s; } }
     return best;
@@ -123,7 +141,7 @@ export class FzBoat {
   }
   /* ---------- 状态机 ---------- */
   passengerSeated(pl) { return !!(pl && pl.seat && pl.seat.seat && pl.seat.seat.boat === this); }
-  onBoard(pl) { if (!pl) return false; const w = this.S.toW(pl.position); return this.contains(w.x, w.z) && pl.position.y > WY && pl.position.y < WY + 2; }
+  onBoard(pl) { if (!pl) return false; const w = this.S.toW(pl.position); return this.contains(w.x, w.z) && pl.position.y > this.y0 && pl.position.y < this.y0 + 2; }
   depart(target, withPassenger) {
     this.target = target; this.dir = Math.sign(STOPS[target].s - this.s) || this.dir; this.phase = 'go'; this.dwell = 0; this.announcedNear = false; this.setPlank(false);
     this.stats.departs++; this.log.push({ t: +this.t.toFixed(1), ev: 'depart', from: STOPS[this.i].id, to: STOPS[target].id, pax: withPassenger });
@@ -140,7 +158,7 @@ export class FzBoat {
     if (pax) say(fzBoatArriveSegs(STOPS[this.i].id, term), { key: 'boat', interrupt: true });
   }
   update(dt, pl) {
-    dt = Math.min(dt, 0.25);
+    dt = Math.min(dt, 0.25); this.dtLast = dt;
     if (this.phase === 'dock') {
       this.dwell += dt; if (this.dwell < 0.2) this.setPlank(true);
       const seated = this.passengerSeated(pl);
@@ -156,16 +174,46 @@ export class FzBoat {
           const w = this.S.toW(pl.position);
           for (let j = 0; j < STOPS.length; j++) {
             if (j === this.i) continue; const P = STOPS[j].pier;
-            const nearSign = Math.hypot(w.x - P.sign[0], w.z - P.sign[1]) < 6 && pl.position.y > -0.5, onPontoon = Math.hypot(w.x - P.berth[0], w.z - P.berth[1]) < 9 && pl.position.y < -1.5;
+            const nearSign = Math.hypot(w.x - P.sign[0], w.z - P.sign[1]) < 6 && pl.position.y > -0.5, onPontoon = Math.hypot(w.x - P.berth[0], w.z - P.berth[1]) < 9 && pl.position.y < -1.2;
             if (nearSign || onPontoon) { this.stats.calls++; this.log.push({ t: +this.t.toFixed(1), ev: 'call', to: STOPS[j].id }); this.depart(j, false); break; }
           }
         }
       }
     } else {
-      if (goStep(this, dt)) { this.s = STOPS[this.target].s; this.arrive(pl); }   // 行船逻辑在 fz-river.js（单测按同一套算单程时间）
+      const st0 = this.lk ? this.lk.st : null;
+      if (boatStep(this, dt)) { this.s = STOPS[this.target].s; this.arrive(pl); }   // 行船 + 过闸逻辑在 fz-river.js（单测按同一套算单程时间）
+      const st1 = this.lk ? this.lk.st : null;
+      if (st1 !== st0) this.log.push({ t: +this.t.toFixed(1), ev: 'lock', st: st1 || 'out', s: +this.s.toFixed(1), lvl: +LOCK_STATE.lvl.toFixed(2) });
+      if (this.lkEv === 'enter' && this.passengerSeated(pl)) say(fzBoatLockSegs(), { key: 'boat', interrupt: true });
     }
+    if (LOCK && this.phase === 'dock') boatStep(this, dt);   // 停靠时闸门也自己关上
     this.place(dt);
   }
-  info() { return { holdTerm: !!this.holdTerm, phase: this.phase, i: this.i, at: STOPS[this.i].id, target: STOPS[this.target].id, s: +this.s.toFixed(2), v: +this.v.toFixed(2), dir: this.dir, seatsFree: this.seats.filter(s => s.free).length, stats: { ...this.stats, maxStep: +this.stats.maxStep.toFixed(3), maxYawStep: +this.stats.maxYawStep.toFixed(4) }, log: this.log.slice(-12), x: +this.node.position.x.toFixed(2), z: +this.node.position.z.toFixed(2) }; }
-  dispose() { this.kit.dispose(); this.node.dispose(); }
+  info() { return { rid: this.rid, holdTerm: !!this.holdTerm, phase: this.phase, i: this.i, at: STOPS[this.i].id, target: STOPS[this.target].id, s: +this.s.toFixed(2), v: +this.v.toFixed(2), dir: this.dir, seatsFree: this.seats.filter(s => s.free).length, stats: { ...this.stats, maxStep: +this.stats.maxStep.toFixed(3), maxYawStep: +this.stats.maxYawStep.toFixed(4) }, log: this.log.slice(-12), lock: LOCK ? { st: this.lk ? this.lk.st : null, gU: +LOCK_STATE.gU.toFixed(2), gD: +LOCK_STATE.gD.toFixed(2), lvl: +LOCK_STATE.lvl.toFixed(3), y0: +this.y0.toFixed(3) } : null, x: +this.node.position.x.toFixed(2), z: +this.node.position.z.toFixed(2) }; }
+  /** 3C 夜景：篷檐一圈暖光带 + 船头灯笼微亮，都并进船自己的漆面网格（夜里追加光带顶点、换一份带自发光贴图的材质克隆）——不加绘制。
+   *  白天：原样换回白天的顶点数据和共用漆面材质（同一份数组，白天像素 / 面数不变）。 */
+  setNight(on) {
+    on = !!on; if (on === !!this.nightOn) return; this.nightOn = on;
+    const m = this.kit.byBucket && this.kit.byBucket.paint; if (!m) return;
+    if (!this._nd) {
+      const K = B.VertexBuffer, day = { pos: m.getVerticesData(K.PositionKind), nrm: m.getVerticesData(K.NormalKind), col: m.getVerticesData(K.ColorKind), uv: m.getVerticesData(K.UVKind), idx: m.getIndices(), mat: m.material };
+      const g = new Geo(), W = BOAT.canopyHalfW, L = BOAT.canopyHalfLen, y = BOAT.roofUnder - 0.1, c = hex('#FFE2B8');
+      for (const sx of [-1, 1]) g.box(sx * (W + 0.04), y, 0, 0.05, 0.1, 2 * L + 0.36, c, 0, 0, 0, 1, NO);   // 3C 返工：5 cm → 10 cm 高、外凸 6 cm（小美：截图里看不出船篷灯带）
+      for (const e of [-1, 1]) g.box(0, y, e * (L + 0.2), 2 * W + 0.13, 0.1, 0.05, c, 0, 0, 0, 1, NO);
+      const nv = day.pos.length / 3, uv = new Array(nv * 2 + g.p.length / 3 * 2);
+      for (let i = 0; i < nv; i++) { uv[i * 2] = 0.125; uv[i * 2 + 1] = 0.5; }
+      for (const [a, b] of this.lanternV || []) for (let i = a; i < b; i++) uv[i * 2] = 0.625;
+      for (const [a, b] of this.plateV || []) for (let i = a; i < b; i++) uv[i * 2] = 0.3125;
+      for (const [a, b] of this.plateInkV || []) for (let i = a; i < b; i++) uv[i * 2] = 0.4375;
+      for (let i = nv; i < nv + g.p.length / 3; i++) { uv[i * 2] = 0.875; uv[i * 2 + 1] = 0.5; }
+      const tex = new B.DynamicTexture('fzBoatNightTex' + this.rid, { width: 8, height: 2 }, this.scene, false, B.Texture.NEAREST_SAMPLINGMODE), cx = tex.getContext();
+      cx.fillStyle = '#000'; cx.fillRect(0, 0, 8, 2); cx.fillStyle = '#123C3D'; cx.fillRect(2, 0, 1, 2); cx.fillStyle = '#D8E6E2'; cx.fillRect(3, 0, 1, 2); cx.fillStyle = '#9A3A26'; cx.fillRect(4, 0, 2, 2); cx.fillStyle = '#FFC27A'; cx.fillRect(6, 0, 2, 2); tex.update(false);
+      const mat = day.mat.clone('fzBoatNight' + this.rid); mat.emissiveTexture = tex; mat.emissiveColor = new B.Color3(1, 1, 1);
+      this._nd = { day, mat, night: { pos: [...day.pos, ...g.p], nrm: [...day.nrm, ...g.n], col: [...day.col, ...g.c.map((v, i) => (i % 4 === 3 ? v : Math.pow(v, 2.2)))], uv, idx: [...day.idx, ...g.i.map(v => v + nv)] } };
+    }
+    const K = B.VertexBuffer, d = on ? this._nd.night : this._nd.day;
+    m.setVerticesData(K.PositionKind, d.pos, false); m.setVerticesData(K.NormalKind, d.nrm, false); m.setVerticesData(K.ColorKind, d.col, false); m.setVerticesData(K.UVKind, on ? d.uv : this._nd.day.uv, false); m.setIndices(d.idx);
+    m.material = on ? this._nd.mat : this._nd.day.mat; m.refreshBoundingInfo();
+  }
+  dispose() { if (this._nd) { this.setNight(false); this._nd.mat.emissiveTexture.dispose(); this._nd.mat.dispose(); this._nd = null; } this.kit.dispose(); this.node.dispose(); }
 }
