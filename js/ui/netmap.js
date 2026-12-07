@@ -426,6 +426,7 @@ function xmNetworkSVGBuild(here, portrait) {
   const offX = (W - 2 * pad - (maxX - minX) * scx) / 2, offY = (H - 2 * pad - (maxY - minY) * scy) / 2;
   for (const c of Object.keys(pos)) pos[c] = [pad + offX + (pos[c][0] - minX) * scx, pad + offY + (pos[c][1] - minY) * scy];
   let s = `<svg class="netmap" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<rect width="${W}" height="${H}" rx="28" fill="#FFFFFF"/>`;
   s += `<text x="${W/2}" y="36" text-anchor="middle" font-size="22" font-weight="800" fill="#1B2530">厦门地铁</text>`;
   s += `<text x="${W/2}" y="56" text-anchor="middle" font-size="13" fill="#6B7280">Xiamen Metro · 1号线 闽南红 · 2号线 鹭岛绿${XM_LINES[3] ? ' · 3号线 云天青' : ''}${XM_LINES[4] ? ' · 4号线 红色' : ''}${XM_LINES[6] ? ' · 6号线 紫色' : ''}</text>`;
   for (const [id, L] of Object.entries(XM_LINES)) {
@@ -675,6 +676,7 @@ export function fzNetworkSVG(here, { portrait = false } = {}) {
   for (const c of Object.keys(pos)) pos[c] = [ox + (pos[c][0] - minX) * sc, oy + (pos[c][1] - minY) * sc];
   const lines = Object.values(FZ_LINES);
   let s = `<svg class="netmap" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<rect width="${W}" height="${H}" rx="28" fill="#FFFFFF"/>`;
   s += `<text x="${W / 2}" y="34" text-anchor="middle" font-size="22" font-weight="800" fill="#1B2530">福州地铁</text>`;
   s += `<text x="${W / 2}" y="54" text-anchor="middle" font-size="13" fill="#6B7280">Fuzhou Metro · ${lines.map(L => L.zh).join(' · ')}</text>`;
   for (const L of lines) s += `<polyline class="fzline" data-line="${L.id}" points="${L.stations.map(c => pos[c].map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${L.color}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`;
