@@ -49,10 +49,11 @@ const H_STEP = 0.1;   // 高度图 1 级 = 0.1 m（8 位最高 25.5 m，相对�
 const NO_CAST_KIT = /^(train|fzBoat|smLiftCar|charStage|food-int|hotel-|cjc-int|hall-int|emu-|xdfLobby)/;
 // 各档位：taps 阴影采样、noise 宏观噪声、dual 水面第二层法线、res 阴影图分辨率、shadow 是否烘焙日照投影、shader 零纹理增强
 export const TIER_GFX = [
-  { taps: 4, noise: 1, dual: 1, res: 1536, shadow: 1, shader: 1 },
-  { taps: 4, noise: 1, dual: 1, res: 1536, shadow: 1, shader: 1 },
-  { taps: 1, noise: 0, dual: 0, res: 1024, shadow: 1, shader: 1 },
-  { taps: 1, noise: 0, dual: 0, res: 1024, shadow: 0, shader: 0 }
+  { up: 1, taps: 4, noise: 1, dual: 1, res: 1536, shadow: 1, shader: 1 },
+  { up: 1, taps: 4, noise: 1, dual: 1, res: 1536, shadow: 1, shader: 1 },
+  // 低档（q2 / q3，iPad Air 3 掉到这一档时）：整个回到原版画面和原版渲染路径（帧率不比主线差）。要在低档保留部分升级，把 up 改 1 即可
+  { up: 0, taps: 1, noise: 0, dual: 0, res: 1024, shadow: 1, shader: 1 },
+  { up: 0, taps: 1, noise: 0, dual: 0, res: 1024, shadow: 0, shader: 0 }
 ];
 const SH_EXT = 200, SH_MOVE = 60, SLICE_MS = 4;
 
@@ -73,7 +74,7 @@ export class Gfx {
     scene.onAfterRenderObservable.add(() => { const S = this.stats; S.draws = (engine._drawCalls && engine._drawCalls.current) || 0; S.tris = Math.round(scene.getActiveIndices() / 3); S.w = engine.getRenderWidth(); S.h = engine.getRenderHeight(); });
   }
   on(f) { this.listeners.push(f); }
-  get up() { return this.state.mode === 'up'; }
+  get up() { return this.state.mode === 'up' && this.T.up !== 0; }
   get T() { return TIER_GFX[this.tier] || TIER_GFX[1]; }
   want(k) { return this.up && !!this.state.f[k]; }
   setMode(m) { this.state.mode = m === 'orig' ? 'orig' : 'up'; this.apply(); }
@@ -82,7 +83,7 @@ export class Gfx {
   /** 画质档位变了（main.js applyQuality）：只改 uniform 级参数，不触发重编译 */
   /** 夜景（福州内河 3C）：日照投影和着色器增强按白天太阳方向算，夜里关掉（只改 uniform）；回白天再开，投影图由 shadowTick 重烘 */
   setNight(on) { on = !!on; if (on === !!this.night) return; this.night = on; this.applyTierParams(); }
-  setTier(t) { this.tier = t; this.applyTierParams(); this.applyMats(); }
+  setTier(t) { const was = this.up; this.tier = t; if (this._applied && was !== this.up) { this.apply(); return; } this.applyTierParams(); this.applyMats(); }
   applyTierParams() {
     const T = this.T;
     GS.taps = T.taps; GS.noise = T.noise; GS.water.dual = T.dual;
