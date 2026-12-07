@@ -846,6 +846,8 @@ function traffic(S) {
   add(bus, -18.6, 0, 120, 0, 6, -60, 200); add(bus, -42, 0, 30, 0, -6, -60, 200);
   // 仙岳路地面 + 高架
   [[-37, -1, 0], [-33, -1, 0], [-21, 1, 0], [-17, 1, 0], [-32.5, -1, 9.8], [-28, -1, 9.8], [-26, 1, 9.8], [-21.5, 1, 9.8]].forEach(([z, d, y], li) => { for (let i = 0; i < 2; i++) add(srcs[(li + i + 1) % 4], -150 + i * 160 + li * 31, y, z, d * (10 + li % 3), 0, -160, 160); });
+  // 没被直接拿来当车用的源网格留在街区原点 = 出口亭楼梯井正上方（无缝出口以后亭子是敞开的）：挪到地下看不见的地方，实例不受影响
+  for (const m of [...srcs, bus]) if (!cars.some(c => c.m === m)) { m.position.set(0, -500, 0); m.alwaysSelectAsActiveMesh = false; }
   S.tick = dt => { for (const c of cars) { const p = c.m.position; p.x += c.vx * dt; p.z += c.vz * dt;
     if (c.vz) { if (p.z > c.hi) p.z = c.lo; if (p.z < c.lo) p.z = c.hi; } else { if (p.x > c.hi) p.x = c.lo; if (p.x < c.lo) p.x = c.hi; } } };
 }

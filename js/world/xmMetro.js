@@ -14,7 +14,8 @@
  * 换乘站两层站台各用各线的装修：站台 theme = 车站 theme（第一条线）；第二条线自己有 theme（3 号线 'xm3'）时那一层用线路 theme。
  * 坐标：root 在 XO；站台沿 x，轨行区 z = zc ± TRACK；侧式站（xmnb/zhl）只有一侧站台。
  */
-import { Kit, FONT, FONT_EN } from './kit.js';
+import { Kit, FONT, FONT_EN, bucketMat } from './kit.js';
+import { XP, buildLane } from './exitPortal.js';
 import { hex, mix } from '../core/geo.js';
 import { FoodAtlas } from '../game/food-art.js';
 import { XM_LINES, XM_STATIONS, xmNext, xmDirFor } from '../data/xm-lines.js';
@@ -179,6 +180,15 @@ function namePaint(zh, en, lc, ink) {
   };
 }
 
+/** 车站材质克隆（每个桶一份，全站共用缓存 'st:' + 桶名）：不受街区夜景改共用材质的影响 */
+function stationMats(scene, M) {
+  const get = name => {
+    const key = 'st:' + name;
+    if (!M.colored[key] || M.colored[key].isDisposed?.()) { const base = bucketMat(scene, M, name), m = base.clone('st-' + name); m._normalTex = base._normalTex; if (base._normalTex && M.normals) M.normals.push(m); M.colored[key] = m; }
+    return M.colored[key];
+  };
+  return new Proxy({}, { get: (_, name) => (typeof name === 'string' && name !== 'then') ? get(name) : undefined });
+}
 export class XmStation {
   constructor(scene, code, N = XM_NET) {
     this.scene = scene; this.code = code; this.N = N;
@@ -189,6 +199,8 @@ export class XmStation {
     this.dadoG = this.th.modern ? 'wall' : (N.dado || 'brick');   // 3 号线：站厅墙裙用搪瓷钢板（白 + 云天青），不用红砖
     const k = this.kit = new Kit(scene, N.net + 'St-' + code);
     k.root.position.set(N.O.x, 0, 0);
+    // 无缝出口：车站用自己的材质克隆（街区夜景 FzNight 压暗共用 paint / glow 时，从街上顺楼梯井看下来的站厅照样是亮的）
+    k.mats = stationMats(scene, k.M);
     this.atlas = new FoodAtlas(scene, 2048);
     this.platforms = this.frames().map(f => ({ ...f, sides: this.sidesFor(f) }));
     this.platforms.forEach(p => { p.up = this.upFor(p); if (code === N.rail && !p.under) p.endOpen = true; });
@@ -201,8 +213,18 @@ export class XmStation {
     if (this.platforms.length > 2) this.buildTransfer(1);
     if (code === N.rail) this.linkRailway();
     else this.buildConcourse();
+    // 无缝出口：整站几何一组（all，人在地下时开）；每个出口一份 mouth 子集（出口通道 + 站厅靠近门洞那一块），人在街上顺洞口往下看时只开它
+    if (this.lanes && this.lanes.length) {
+      k.group('all');
+      for (const e of this.lanes) {
+        const X = e.x, inB = (x0, y0, z0, x1, y1, z1, b) => x1 > b[0] && x0 < b[1] && y1 > b[2] && y0 < b[3] && z1 > b[4] && z0 < b[5];
+        const lane = [X - 2.6, X + 2.6, -7.2, 0.3, -8.5, XP.ZT + 0.6], conc = [X - 9, X + 9, -7.2, -2.6, -18.6, -7.6];
+        k.mouth('ex:' + e.n, (x0, y0, z0, x1, y1, z1) => inB(x0, y0, z0, x1, y1, z1, lane) || inB(x0, y0, z0, x1, y1, z1, conc));
+      }
+    }
     k.finish(true); this.atlas.finish(k.root, N.net + 'StSigns'); noProbe(k.root);
-    { const m = scene.getMaterialByName('brick@xm'); if (m) { m.environmentIntensity = 0.06; m.metallicF0Factor = 0; m.roughness = 1; if (m.bumpTexture) m.bumpTexture.level = 1.2; } }   // 哑光红砖（不要塑料感）
+    if (k.mouthRoot) noProbe(k.mouthRoot);
+    for (const m of [scene.getMaterialByName('brick@xm'), k.mats['brick@xm']]) { if (m) { m.environmentIntensity = 0.06; m.metallicF0Factor = 0; m.roughness = 1; if (m.bumpTexture) m.bumpTexture.level = 1.2; } }   // 哑光红砖（不要塑料感）
   }
   themeOf(key) { return (this.N.THEME && this.N.THEME[key]) || THEME[key] || THEME.minnan; }
   /** 按这一层站台的主题临时切 themeKey / th（福州 fzMetro 的 ceil 也是这样临时切） */
@@ -785,21 +807,21 @@ export class XmStation {
     // 站厅 x -24.3..20：西北角（x -24.3..-20）接楼梯通道下站台
     k.floorWithHoles(-24.3, 20, -18, -8, y - 0.3, y, hex(th.floor), [], true, 'floor');
     const ex = this.N.EXITS[this.code];
-    if (!ex) { Pv.slab(-24.6, 20, y, y + 3.5, -18.4, -18, hex(th.wall)); k.g(this.dadoG).slab(-24.3, 20, y + dy, y + 1.4, -18.35, -18.05, hex(th.dado), { ao: false }); k.colSlab(-24.6, 20, y, y + 3.5, -18.4, -18); }
-    else {
-      // 南墙在出口通道处开口（宽 4.4 m）；一站可以有几个能走出去的出口（ex.more，如南门兜 G1 于山 + B 乌山）
-      const L = exitList(ex).sort((a, b) => a.x - b.x), cuts = [-24.6, ...L.flatMap(e => [e.x - 2.2, e.x + 2.2]), 20];
-      this.exitNs = L.map(e => e.n);
-      for (let i = 0; i < cuts.length; i += 2) { const a0 = cuts[i], a1 = cuts[i + 1]; Pv.slab(a0, a1, y, y + 3.5, -18.4, -18, hex(th.wall)); k.g(this.dadoG).slab(a0, a1, y + dy, y + 1.4, -18.35, -18.05, hex(th.dado), { ao: false }); k.colSlab(a0, a1, y, y + 3.5, -18.4, -18); }
-      exitList(ex).forEach((e, i) => this.buildExit(e, y, i === 0));
-    }
+    // 南墙整面封死（无缝出口改走北墙：楼梯往 +z 爬到地面出口亭）
+    Pv.slab(-24.6, 20, y, y + 3.5, -18.4, -18, hex(th.wall)); k.g(this.dadoG).slab(-24.3, 20, y + dy, y + 1.4, -18.35, -18.05, hex(th.dado), { ao: false }); k.colSlab(-24.6, 20, y, y + 3.5, -18.4, -18);
+    const EL = exitList(ex).sort((a, b) => a.x - b.x);
+    this.lanes = EL; this.exitNs = EL.map(e => e.n);
+    exitList(ex).forEach((e, i) => this.buildExit(e, y, i === 0));
     Pv.slab(20, 20.4, y, y + 3.5, -18.4, -7.7, hex(th.wall)); k.colSlab(20, 20.4, y, y + 3.5, -18.4, -7.7);
-    // 北墙（站台在它北边的地下），西头留通道口；墙裙红砖
-    Pv.slab(-20, 20.4, y, y + 3.5, -8, -7.7, hex(th.wall)); k.colSlab(-20, 20.4, y, y + 3.5, -8, -7.7);
-    k.g(this.dadoG).slab(-20, 20, y + dy, y + 1.4, -8.05, -8, hex(th.dado), { ao: false });
+    // 北墙（站台在它北边的地下），西头留通道口；每个出口一个门洞（通道净宽 ±XP.HW + 侧墙）；墙裙红砖
+    { const cuts = [-20, ...this.lanes.flatMap(e => [e.x - XP.HW - XP.WT, e.x + XP.HW + XP.WT]), 20.4];
+      for (let i = 0; i < cuts.length; i += 2) { const a0 = cuts[i], a1 = cuts[i + 1]; if (a1 - a0 < 0.05) continue;
+        Pv.slab(a0, a1, y, y + 3.5, -8, -7.7, hex(th.wall)); k.colSlab(a0, a1, y, y + 3.5, -8, -7.7);
+        k.g(this.dadoG).slab(a0, Math.min(a1, 20), y + dy, y + 1.4, -8.05, -8, hex(th.dado), { ao: false }); } }
+    const freeX = x => !this.lanes.some(e => Math.abs(x - e.x) < XP.HW + XP.WT + 1.0);
     // 3 号线站厅北墙：白鹭标志；厦门火车站付费区：「时光之旅」长卷（云天青）
     if (th.rail) { Pv.slab(-13.2, 3.2, y + 1.45, y + 3.35, -8.08, -8.05, hex('#2F3B45'), { ao: false }); this.atlas.quad(-5, y + 2.4, -8.09, 16, 1.8, Math.PI, this.atlas.draw(16, 1.8, timeMuralPaint('厦门地铁 3 号线 · 白鹭'))); }
-    else if (th.modern) for (const x of [-12, 10]) this.atlas.quad(x, y + 2.35, -8.07, 1.5, 1.5, Math.PI, this.markUV(this.th.badge || 'egret'));
+    else if (th.modern) for (const x of [-12, 10, 16, -8].filter(freeX).slice(0, 2)) this.atlas.quad(x, y + 2.35, -8.07, 1.5, 1.5, Math.PI, this.markUV(this.th.badge || 'egret'));
     // 站厅吊顶 + 灯带
     Pv.slab(-24.6, 20.4, y + 3.5, y + 3.75, -18.4, -7.7, hex('#F4F2EE'), { ao: false });
     for (const z of [-15.5, -10.5]) G.slab(-23.5, 19.5, y + 3.46, y + 3.5, z - 0.2, z + 0.2, hex('#FFF8EC'), { ao: false });
@@ -815,28 +837,17 @@ export class XmStation {
     this.atlas.quad(-22.15, y + 2.85, -8.3, 3.6, 0.7, Math.PI, this.atlas.draw(3.6, 0.7, paint));
     Pv.slab(-23.95, -20.35, y + 2.5, y + 3.2, -8.28, -8.24, hex('#1B2530'), { ao: false });   // 牌子背面（从通道里看不到反字）
   }
-  /** 出口通道：站厅南墙开口 → 平走一段 → 楼梯上到地面（y=0）→ 顶上是“出站”的亮光；走到顶（z < -35）就进街区 */
+  /** 出口通道（无缝）：站厅北墙门洞 → 楼梯一路往 +z 爬到地面（y≈0）→ 出口亭的楼梯井洞口直接是天和街景。见 js/world/exitPortal.js */
   buildExit(ex, y, table = true) {
-    const k = this.kit, Pv = k.solid, th = this.th, x0 = ex.x - 2.2, x1 = ex.x + 2.2, W = hex('#E9E4DA');
-    k.floorWithHoles(x0, x1, -22, -18.4, y - 0.3, y, hex(th.floor), [], true, 'floor');
-    k.stairs('z', -22, y, -34, 0, x0 + 0.05, x1 - 0.05, y, '#D6D1C7');
-    k.floorWithHoles(x0, x1, -37, -34, -0.3, 0, hex(th.floor), [], true, 'floor');
-    for (const [a, b] of [[x0 - 0.3, x0], [x1, x1 + 0.3]]) { Pv.slab(a, b, y, 3.6, -37, -18.4, W, { ao: false }); k.colSlab(a, b, y, 3.6, -37, -18.4); }
-    Pv.slab(x0 - 0.3, x1 + 0.3, 3.6, 3.9, -37.3, -18.4, hex('#F4F2EE'), { ao: false });
-    Pv.slab(x0, x1, y + 3.2, y + 3.5, -22, -18.4, hex('#F4F2EE'), { ao: false });
-    Pv.slab(x0 - 0.3, x1 + 0.3, -0.3, 3.6, -37.3, -37, hex('#F4F2EE'), { ao: false }); k.colSlab(x0, x1, 0, 3.6, -37.4, -37);
-    k.glow.slab(x0 + 0.2, x1 - 0.2, 0.2, 3.3, -36.98, -36.94, hex('#FFF8E8'), { ao: false });   // 地面出口的天光
-    for (let z = -33; z < -19; z += 3.2) k.glow.slab(ex.x - 0.15, ex.x + 0.15, 3.55, 3.6, z, z + 2, hex('#FFF6E0'), { ao: false });
-    // 站厅里的出口牌（黄底黑字，地铁出口导向）
-    const lc = this.N.LINES[ex.line].color;
+    const k = this.kit, Pv = k.solid;
+    // 站厅里的出口牌（黄底黑字，地铁出口导向）：挂在北墙门洞上方
     const paint = (c, pw, ph) => {
       c.fillStyle = '#F2C230'; c.fillRect(0, 0, pw, ph); c.fillStyle = '#1B2530'; c.fillRect(8, 8, ph - 16, ph - 16);
       c.fillStyle = '#F2C230'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${ph * (ex.n.length > 1 ? 0.36 : 0.48)}px ${FONT_EN}`; c.fillText(ex.n || '出', 8 + (ph - 16) / 2, ph * 0.52);
       c.fillStyle = '#1B2530'; c.textAlign = 'left'; c.font = `800 ${ph * 0.3}px ${FONT}`; c.fillText(`${ex.n ? this.N.exitZh(ex.n) : '出口'}${ex.road ? '  ' + ex.road : ''}`, ph * 0.95, ex.to.length ? ph * 0.36 : ph * 0.5);
       if (ex.to.length) { c.font = `600 ${ph * 0.2}px ${FONT}`; c.fillText(ex.to.join(' · '), ph * 0.95, ph * 0.72); }
     };
-    this.atlas.quad(ex.x, y + 2.9, -18.5, 4.2, 0.85, 0, this.atlas.draw(4.2, 0.85, paint));
-    k.g('band').slab(x0, x1, y + 3.3, y + 3.45, -18.55, -18.45, hex(lc), { ao: false });
+    buildLane(this, ex, y, paint);
     // 有真实出入口表的站：站厅南墙挂一块“出入口信息”牌（全部出口；能走出去的那个高亮）
     const tab = table && this.N.TABLE[this.code];
     if (tab) {
@@ -893,11 +904,22 @@ export class XmStation {
       if (Math.abs(p.y - P.y) < 2.2 && Math.abs(lx) < XM_HALL_X && Math.abs(p.z - P.zc) < XM_WALL)
         return { kind: 'platform', P, code: this.code, net };
     }
+    for (const e of this.lanes || []) if (Math.abs(lx - e.x) < XP.HW + 0.4 && p.z > XP.Z0 - 0.05 && p.z < XP.KZ + 1 && p.y > XM_PY + 5.5) return { kind: 'exit', ex: e.n, code: this.code, net };
     if (p.y > XM_PY + 4 && p.y < XM_PY + 9 && lx > -25 && lx < 22) return { kind: 'concourse', code: this.code, net };
     return { kind: net, code: this.code, net };
   }
   platformFor(line) { return this.platforms.find(p => p.line === line); }
+  /** 无缝出口显示档（XmMetro.portalVis）：'full' 整站；'mouth' 只开 key 这个出口的通道 + 站厅门洞那一块（人在街上顺洞口往下看）；'off' 全关 */
+  setMode(mode, key) {
+    const k = this.kit, G = k.groupNodes && k.groupNodes.all; if (!G) return;
+    const full = mode === 'full', mo = mode === 'mouth';
+    if (G.isEnabled(false) !== full) G.setEnabled(full);
+    if (k.mouthRoot) { if (k.mouthRoot.isEnabled(false) !== mo) k.mouthRoot.setEnabled(mo); if (mo) for (const [n, node] of Object.entries(k.mouthNodes)) { const on = n === key; if (node.isEnabled(false) !== on) node.setEnabled(on); } }
+    const am = this.atlas && this.atlas.mesh, aon = mode !== 'off'; if (am && am.isEnabled(false) !== aon) am.setEnabled(aon);
+    this.mode = mode;
+  }
   dispose() {
+    if (this.kit.mouthRoot) { this.kit.mouthRoot.dispose(false, false); this.kit.mouthRoot = null; }
     if (this.atlas) this.atlas.dispose();
     this.kit.root.getChildMeshes(false).forEach(m => m.dispose());
     this.kit.root.dispose();

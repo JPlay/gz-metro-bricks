@@ -69,7 +69,7 @@ async def station(pg, code, zh, exd=None):
     s = await st(pg); r['concourse'] = s['pos']
     ok(f'{code}:platformToConcourse', s['zone'] == 'concourse' and abs(s['pos'][1] + 6.5) < 0.3 and await jmax(pg) < TELEPORT)
     await jreset(pg)
-    await auto(pg, [[FO + ex_x, -16]], True); await auto(pg, [[FO + ex_x, -20], [FO + ex_x, -36]], True)
+    await auto(pg, [[FO + ex_x, -9.5]], True); await auto(pg, [[FO + ex_x, 2.0], [FO + ex_x, 8.6]], True)
     s = await st(pg); street = await pg.evaluate("__game.fzMetro.street ? __game.fzMetro.street.info() : null"); r['street'] = street
     ok(f'{code}:concourseToStreet', bool(street) and street['code'] == code_ and s['zone'] == 'street' and abs(s['pos'][1]) < 0.5)
     if not street: return r
@@ -77,7 +77,7 @@ async def station(pg, code, zh, exd=None):
     s = await st(pg); back = not await pg.evaluate("!!__game.fzMetro.street")
     ok(f'{code}:streetBack', back and abs(s['pos'][0] - FO - ex_x) < 2.5 and abs(s['pos'][1]) < 0.5 and s['pos'][2] < -33)
     await jreset(pg)
-    await auto(pg, [[FO + ex_x, -20], [FO + ex_x, -15]], True)
+    await auto(pg, [[FO + ex_x, -9.5], [FO + ex_x, -12.5]], True)
     s = await st(pg); ok(f'{code}:exitToConcourse', s['zone'] == 'concourse' and abs(s['pos'][1] + 6.5) < 0.3)
     await auto(pg, [[FO - 15, -12], [FO - 22, -6], [FO - 22, zm]], True); await auto(pg, [[FO - 10, zm]], True); await auto(pg, [[FO + 2, zm]], True)
     s = await st(pg); r['platform'] = s['pos']

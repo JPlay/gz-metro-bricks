@@ -84,7 +84,9 @@ export function installShore({ player, hud, Audio }) {
     const river = !!(street && typeof street.waterAt === 'function');
     // 只有真的站在登记过的水面坑 / 内河水面上才算落水；广州站口楼梯（station.zoneOf 在 y>-3 也报 street）不能当成河，
     // 否则楼梯上会冒「回到岸上」、人被托在 -2.55 卡住下不去（12/4 公园前）
-    const inHole = !inTunnel && onStreet && p.y < -0.15 && !!wet && (!river || (!player.seat && p.y < wet.surfaceY + 0.8));
+    // 无缝出口：出口亭楼梯井里（往下走进地铁）不是落水
+    const stair = !!(street && street.inStairwell && street.inStairwell(p));
+    const inHole = !inTunnel && onStreet && !stair && p.y < -0.15 && !!wet && (!river || (!player.seat && p.y < wet.surfaceY + 0.8));
     if (!inHole) {
       held = null;
       if (btn) btn.hidden = true;
