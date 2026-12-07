@@ -86,6 +86,8 @@ export class Render {
   updateFog() {
     const s = this.scene;
     if (this.tunnel) { s.fogMode = B.Scene.FOGMODE_LINEAR; s.fogColor.set(0.08, 0.09, 0.11); s.fogStart = 25; s.fogEnd = 85; return; }
+    // 夜里（福州内河街区）：户外雾色跟夜空地平线，用原版夜雾 #4A5068 深蓝灰、60→220 m；升级画质的白天浅蓝薄雾会把远处楼洗成白带
+    if (this.night && this.indoor < 0.5) { const c = this.night.clear; s.fogMode = B.Scene.FOGMODE_LINEAR; s.fogColor.set(c[0], c[1], c[2]); s.fogStart = 60; s.fogEnd = 220; return; }
     if (this.haze && this.indoor < 0.5) { const H = this.haze; s.fogMode = B.Scene.FOGMODE_LINEAR; s.fogColor.copyFrom(H.color); s.fogStart = H.start; s.fogEnd = H.end; return; }
     s.fogMode = B.Scene.FOGMODE_NONE;
   }
