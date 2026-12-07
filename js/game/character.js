@@ -42,7 +42,7 @@ export class CharSelect {
     this.open = false; this.sel = null; this.offerCities = false; this.city = 'gz';
     const el = this.el = document.createElement('div'); el.id = 'charsel'; el.hidden = true;
     const cityBtns = Object.values(START_CITIES).map(S => {
-      const badge = `<svg class="badge" viewBox="0 0 56 56" width="52" height="52" aria-hidden="true">${iconSVG(S.icon, 28, 28, 20, S.stripe)}</svg>`;
+      const badge = `<svg class="badge" viewBox="0 0 56 56" width="42" height="42" aria-hidden="true">${iconSVG(S.icon, 28, 28, 20, S.stripe)}</svg>`;
       return `<button type="button" class="city" data-city="${S.city}" style="--stripe:${S.stripe}" aria-label="${S.zh}，从${S.station}出发"><i class="stripe"></i>${badge}<span class="nm">${S.zh}</span><span class="st">从${S.station}出发</span></button>`;
     }).join('');
     el.innerHTML = `<div class="ttl glass"><b>选一个小朋友，出发！</b><small class="hint">点名字选他</small></div>
