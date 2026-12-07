@@ -16,7 +16,7 @@ body.charsel-on #hud, body.charsel-on #touch, body.charsel-on #stickHint { displ
   background: linear-gradient(180deg, #4FD18B, #23A862); color: #fff; font: inherit; font-size: 34px; font-weight: 900; letter-spacing: 3px; box-shadow: 0 10px 26px rgba(0,0,0,.28); touch-action: none; }
 #charsel .go.press { transform: translateX(-50%) scale(.92); }
 /* 开局选城市：三个大卡片横排，风格跟名字按钮一样（色条 + 线路图已有的景点图标） */
-#charsel .cities { position: absolute; left: 50%; top: calc(78px + env(safe-area-inset-top)); transform: translateX(-50%);
+#charsel .cities { position: absolute; left: 50%; top: calc(96px + env(safe-area-inset-top)); transform: translateX(-50%);
   display: flex; flex-direction: row; align-items: stretch; justify-content: center; gap: 14px; pointer-events: auto; max-width: 96vw; }
 #charsel .cities[hidden] { display: none; }
 #charsel .city { position: relative; flex: 1 1 200px; min-width: 180px; max-width: 260px; min-height: 108px; padding: 14px 12px 8px;
