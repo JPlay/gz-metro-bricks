@@ -34,7 +34,7 @@ import { XM_LINES, XM_STATIONS } from './data/xm-lines.js';
 import { XO } from './world/xmn.js';
 import { XM_ATTRACTIONS } from './data/xm-visits.js';
 import { FZ_ATTRACTIONS } from './data/fz-visits.js';
-import { readSave, writeSave, clearSave, installAutosave } from './game/save.js';
+import { readSave, writeSave, clearSave, installAutosave, cityParam, START_CITIES } from './game/save.js';
 const B = window.BABYLON;
 
 class Events { constructor() { this.h = {}; } on(n, f) { (this.h[n] = this.h[n] || []).push(f); } emit(n, d) { (this.h[n] || []).forEach(f => f(d)); } }
@@ -126,6 +126,10 @@ export async function start() {
       } catch (e) { console.warn('resume gz failed', e); clearSave(); }
     }
     if (sv && ((sv.city === 'xm' && XM_STATIONS[sv.code]) || (sv.city === 'fz' && FZ_STATIONS[sv.code]))) G.pendingXm = sv;
+    // 无存档但 URL ?city=xm|fz：跟续玩一样走 pending 路径，跳过选城市
+    const cq = !sv && cityParam(), C0 = cq && START_CITIES[cq];
+    if (!sv && C0 && C0.city !== 'gz' && ((C0.city === 'xm' && XM_STATIONS[C0.code]) || (C0.city === 'fz' && FZ_STATIONS[C0.code])))
+      G.pendingXm = { city: C0.city, code: C0.code, line: C0.line, platform: true };
     if (!ok) { buildStation('gyq'); player.spawn(SPAWN.x, SPAWN.y + 0.05, SPAWN.z, SPAWN.yaw); }
   }
   mark('station');
@@ -442,7 +446,7 @@ export async function start() {
   }
   window.__game = {
     state: () => ({
-      code: G.code, zone: G.zone.kind, pos: [player.position.x, player.position.y, player.position.z].map(v => +v.toFixed(2)), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3),
+      code: G.code, city: (xmMetro && xmMetro.station ? 'xm' : fzMetro && fzMetro.station ? 'fz' : 'gz'), zone: G.zone.kind, pos: [player.position.x, player.position.y, player.position.z].map(v => +v.toFixed(2)), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3),
       view: player.view, grounded: player.grounded, aboard: !!G.aboard, inTunnel: G.inTunnel, fps: Math.round(engine.getFps()), avgFps: Math.round(G.fps), tier: G.tier,
       metro: metro.info(), xmMetro: xmMetro ? xmMetro.info() : null, fzMetro: fzMetro ? fzMetro.info() : null, mv: G.mv || 0, camPos: [cam.position.x, cam.position.y, cam.position.z].map(v => +v.toFixed(2)),
       babylon: { version: B.Engine.Version, source: window.__babylonSource, attempts: window.__babylonAttempts },
