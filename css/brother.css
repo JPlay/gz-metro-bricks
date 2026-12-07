@@ -15,6 +15,27 @@ body.charsel-on #hud, body.charsel-on #touch, body.charsel-on #stickHint { displ
 #charsel .go { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; padding: 16px 54px; border-radius: 999px; border: 5px solid #fff;
   background: linear-gradient(180deg, #4FD18B, #23A862); color: #fff; font: inherit; font-size: 34px; font-weight: 900; letter-spacing: 3px; box-shadow: 0 10px 26px rgba(0,0,0,.28); touch-action: none; }
 #charsel .go.press { transform: translateX(-50%) scale(.92); }
+/* 开局选城市：三个大卡片横排，风格跟名字按钮一样（色条 + 线路图已有的景点图标） */
+#charsel .cities { position: absolute; left: 50%; top: calc(122px + env(safe-area-inset-top)); transform: translateX(-50%);
+  display: flex; flex-direction: row; align-items: stretch; justify-content: center; gap: 16px; pointer-events: auto; max-width: 96vw; }
+#charsel .cities[hidden] { display: none; }
+#charsel .city { position: relative; flex: 1 1 220px; min-width: 200px; max-width: 280px; min-height: 132px; padding: 22px 16px 12px;
+  border-radius: 30px; border: 5px solid #fff; background: linear-gradient(180deg, #ffffff, #EEF3F8); color: #1B2530;
+  box-shadow: 0 10px 26px rgba(0,0,0,.25); display: flex; flex-direction: column; align-items: center; gap: 2px; touch-action: none;
+  transition: transform .22s cubic-bezier(.3,1.6,.5,1), background .15s, box-shadow .15s; font: inherit; overflow: hidden; }
+#charsel .city .stripe { position: absolute; left: 0; right: 0; top: 0; height: 14px; background: var(--stripe); pointer-events: none; }
+#charsel .city .badge { display: block; margin-top: 2px; flex: none; }
+#charsel .city .nm { font-size: 36px; font-weight: 900; line-height: 1.1; letter-spacing: 2px; }
+#charsel .city .st { font-size: 16px; font-weight: 700; color: #5d6b7e; }
+#charsel .city.on { background: linear-gradient(180deg, #FFF8E0, #FFE27A); border-color: #FFF6CF; transform: scale(1.06); box-shadow: 0 12px 28px rgba(0,0,0,.28), 0 0 0 3px var(--stripe); }
+#charsel .city.press { transform: scale(.94); }
+@media (max-width: 740px) {
+  #charsel .cities { gap: 10px; top: calc(88px + env(safe-area-inset-top)); }
+  #charsel .city { min-width: 0; min-height: 116px; padding: 20px 8px 10px; border-radius: 24px; }
+  #charsel .city .nm { font-size: 26px; letter-spacing: 1px; }
+  #charsel .city .st { font-size: 13px; }
+  #charsel .city .badge { width: 40px; height: 40px; }
+}
 
 /* ===== 美食：点菜按钮 / 菜单 / 菜卡 / 美食护照 ===== */
 #bOrder { position: fixed; right: calc(env(safe-area-inset-right) + 330px); bottom: calc(env(safe-area-inset-bottom) + 30px); z-index: 30;

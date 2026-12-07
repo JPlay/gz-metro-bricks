@@ -10,6 +10,8 @@ import { Kit } from '../world/kit.js';
 import { hex } from '../core/geo.js';
 import { makeBlob } from '../world/people.js';
 import { pressable } from './input.js';
+import { iconSVG } from '../ui/mapicons.js';
+import { START_CITIES, writeStart } from './save.js';
 const B = window.BABYLON;
 
 export const CHARS = {
@@ -37,13 +39,19 @@ const STAGE = { x: -900, y: 0, z: 0 };
 export class CharSelect {
   constructor({ scene, cam, M, player, R, onDone }) {
     Object.assign(this, { scene, cam, M, player, R, onDone });
-    this.open = false; this.sel = null;
+    this.open = false; this.sel = null; this.offerCities = false; this.city = 'gz';
     const el = this.el = document.createElement('div'); el.id = 'charsel'; el.hidden = true;
-    el.innerHTML = `<div class="ttl glass"><b>选一个小朋友，出发！</b><small>点名字选他</small></div>
+    const cityBtns = Object.values(START_CITIES).map(S => {
+      const badge = `<svg class="badge" viewBox="0 0 56 56" width="52" height="52" aria-hidden="true">${iconSVG(S.icon, 28, 28, 20, S.stripe)}</svg>`;
+      return `<button type="button" class="city" data-city="${S.city}" style="--stripe:${S.stripe}" aria-label="${S.zh}，从${S.station}出发"><i class="stripe"></i>${badge}<span class="nm">${S.zh}</span><span class="st">从${S.station}出发</span></button>`;
+    }).join('');
+    el.innerHTML = `<div class="ttl glass"><b>选一个小朋友，出发！</b><small class="hint">点名字选他</small></div>
+      <div class="cities" hidden>${cityBtns}</div>
       <div class="picks">${Object.entries(CHARS).map(([k, c]) => `<button class="pick" data-k="${k}" style="--c:${c.color}"><span class="nm">${c.zh}</span><span class="rl">${c.role}</span>${k === 'mingming' ? `<span class="tag">🍜 ${c.tag}</span>` : `<span class="tag">🚇 ${c.tag}</span>`}</button>`).join('')}</div>
       <button class="go" hidden>出发！</button>`;
     document.body.appendChild(el);
     el.querySelectorAll('.pick').forEach(b => pressable(b, () => this.pick(b.dataset.k)));
+    el.querySelectorAll('.city').forEach(b => pressable(b, () => this.pickCity(b.dataset.city)));
     pressable(el.querySelector('.go'), () => this.confirm());
     ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'click'].forEach(t => el.addEventListener(t, e => e.stopPropagation()));
   }
@@ -72,12 +80,19 @@ export class CharSelect {
       this.models[kind] = { p, bl, sx };
     }
   }
-  show(cur) {
+  show(cur, opts = {}) {
     if (!this.kit) this.buildStage();
     this.kit.root.setEnabled(true); for (const m of Object.values(this.models)) { m.p.mesh.setEnabled(true); m.bl.setEnabled(true); }
     this.open = true; this.el.hidden = false; document.body.classList.add('charsel-on');
+    this.offerCities = !!opts.cities;
+    this.city = START_CITIES[opts.city] ? opts.city : 'gz';
+    this.el.classList.toggle('fresh', this.offerCities);
+    const cities = this.el.querySelector('.cities'), hint = this.el.querySelector('.hint');
+    if (cities) cities.hidden = !this.offerCities;
+    if (hint) hint.textContent = this.offerCities ? '先点城市，再点名字' : '点名字选他';
     this.sel = null; this.el.querySelector('.go').hidden = true;
     this.el.querySelectorAll('.pick').forEach(b => b.classList.remove('on'));
+    if (this.offerCities) this.pickCity(this.city, true);
     if (cur) this.pick(cur, true);
     this.obs = this.scene.onBeforeRenderObservable.add(() => this.tick());
     this.layout();
@@ -87,7 +102,11 @@ export class CharSelect {
     const W = innerWidth, H = innerHeight, tm = this.scene.getTransformMatrix(), vp = this.cam.viewport.toGlobal(W, H);
     for (const [kind, m] of Object.entries(this.models)) {
       const v = B.Vector3.Project(new B.Vector3(m.p.mesh.position.x, STAGE.y + 0.1, STAGE.z), B.Matrix.IdentityReadOnly, tm, vp);
-      const b = this.el.querySelector(`.pick[data-k="${kind}"]`); if (b && isFinite(v.x)) { b.style.left = Math.round(v.x) + 'px'; b.style.top = Math.round(Math.min(H - 300, v.y + 6)) + 'px'; }
+      const b = this.el.querySelector(`.pick[data-k="${kind}"]`); if (b && isFinite(v.x)) {
+        const row = this.offerCities && this.el.querySelector('.cities');
+        const minTop = row && !row.hidden ? Math.ceil(row.getBoundingClientRect().bottom + 8) : 0;
+        b.style.left = Math.round(v.x) + 'px'; b.style.top = Math.round(Math.max(minTop, Math.min(H - 300, v.y + 6))) + 'px';
+      }
     }
   }
   tick() {
@@ -108,11 +127,28 @@ export class CharSelect {
     const go = this.el.querySelector('.go'); go.hidden = false; go.textContent = `${CHARS[kind].zh}，出发！`;
     if (!silent && this.onPick) this.onPick(kind);
   }
-  confirm() { if (!this.sel) return; const k = this.sel; this.hide(); saveChar(k); this.onDone && this.onDone(k); }
+  pickCity(city, silent) {
+    if (!START_CITIES[city]) return;
+    this.city = city;
+    this.el.querySelectorAll('.city').forEach(b => b.classList.toggle('on', b.dataset.city === city));
+    if (!silent && this.onPickCity) this.onPickCity(city);
+  }
+  confirm() {
+    if (!this.sel) return;
+    const k = this.sel, city = this.offerCities ? this.city : 'gz';
+    this.hide(); saveChar(k);
+    // 厦门 / 福州：写成站台存档再刷新，复用已有续玩路径（城市、播报、HUD、地图、存档一致）。
+    // 先关掉自动存档：否则 pagehide 会把还在公园前的位置写回去，把新存档盖掉。
+    if (this.offerCities && city !== 'gz') {
+      try { if (window.__game && __game.save) __game.save.off(); } catch (_) {}
+      writeStart(city); location.reload(); return;
+    }
+    this.onDone && this.onDone(k);
+  }
   hide() {
     this.open = false; this.el.hidden = true; document.body.classList.remove('charsel-on');
     if (this.obs) { this.scene.onBeforeRenderObservable.remove(this.obs); this.obs = null; }
     if (this.kit) { this.kit.root.setEnabled(false); for (const m of Object.values(this.models)) { m.p.mesh.setEnabled(false); m.bl.setEnabled(false); } }
   }
-  info() { return { open: this.open, sel: this.sel }; }
+  info() { return { open: this.open, sel: this.sel, city: this.city, offerCities: this.offerCities }; }
 }
