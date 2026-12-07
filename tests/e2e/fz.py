@@ -207,7 +207,7 @@ async def main():
     if zm is not None and exx is not None:
         await pg.evaluate(f"__game.player.spawn({FO}+2, -12.95, {zm}, -Math.PI/2)"); await asyncio.sleep(1)
         await auto(pg, [[FO - 3, zm], [FO - 12, zm]]); await auto(pg, [[FO - 21.5, zm]]); await auto(pg, [[FO - 22, -6], [FO - 15, -12]])
-        await auto(pg, [[FO + exx, -16]]); await auto(pg, [[FO + exx, -20], [FO + exx, -36]])
+        await auto(pg, [[FO + exx, -9.5]]); await auto(pg, [[FO + exx, 2.0], [FO + exx, 8.6]])
     s = await st(pg); ok('streetExit', s['zone'] == 'street' and abs(s['pos'][1]) < 0.5)
     await asyncio.sleep(1.5); await view(pg, 'first'); await pg.evaluate('__game.player.yaw=0.65; __game.player.pitch=0.05')
     await shot(pg, 'fz-street-exit-v2'); await view(pg, 'third')

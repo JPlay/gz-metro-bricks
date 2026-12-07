@@ -45,8 +45,8 @@ async def out_to_river(pg, code):
     ex = await pg.evaluate(f"(async () => {{ const E = await import('/js/data/fz-exits.js'); const e = E.FZ_EXITS['{code}']; return [e, ...(e.more || [])].find(x => x.attr === 'fzriver') || null; }})()")
     if not ex: return False
     await pg.evaluate(TRAINS, 'live'); await night_base(pg); exx = ex['x']
-    await auto(pg, [[FO + exx, -16]], True); await auto(pg, [[FO + exx, -20], [FO + exx, -36]], True)
-    if not await pg.evaluate('!!__game.fzMetro.street'): s = await st(pg); await auto(pg, [[FO + exx, s['pos'][2] - 6], [FO + exx, -36]], True)
+    await auto(pg, [[FO + exx, -9.5]], True); await auto(pg, [[FO + exx, 2.0], [FO + exx, 8.6]], True)
+    if not await pg.evaluate('!!__game.fzMetro.street'): s = await st(pg); await auto(pg, [[FO + exx, s['pos'][2] + 4], [FO + exx, 8.6]], True)
     return await wait(pg, '!!__game.fzMetro.street', 8)
 async def back_in(pg, code):
     await asyncio.sleep(1.5); D = await mod(pg); await nav(pg)

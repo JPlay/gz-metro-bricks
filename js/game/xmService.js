@@ -8,7 +8,9 @@ import { Geo, hex } from '../core/geo.js';
 import { mats } from '../core/mats.js';
 import { XM_LINES, xmNext, xmDirFor } from '../data/xm-lines.js';
 import { XmStation, XM_PY, XM_NET, exitList } from '../world/xmMetro.js';
-import { XmStreet, XM_EXITS, XS } from '../world/xmStreet.js';
+import { XmStreet, XM_EXITS, XM_STREET } from '../world/xmStreet.js';
+import { XP, kioskOrigin, inHole } from '../world/exitPortal.js';
+import { Render } from '../core/render.js';
 import { XO } from '../world/xmn.js';
 import * as Ann from '../audio/announcements.js';
 import { xmExitSegs, xmDepartSegs } from '../data/phrases.js';
@@ -19,7 +21,9 @@ const TUN_Y = -300, ARR_T = 9, D0 = 100, VMAX = 22;
 export const XM_SVC = {
   N: XM_NET, net: 'xm', ev: 'xm', ids: [10, 11],
   station: (scene, code) => new XmStation(scene, code),
-  street: (scene, code) => new XmStreet(scene, code),
+  street: (scene, code, ex, O) => new XmStreet(scene, code, O ? { ...XM_STREET, O } : XM_STREET, ex),
+  /** 同一个街区对象能不能给几个出口 / 相邻站共用（厦门：每个出口一个街区） */
+  streetKey: (code, ex) => code + ':' + (ex.attr || ex.n || ''),
   next: xmNext,
   ann: { platform: Ann.xmPlatform, depart: Ann.xmDepart, arrive: Ann.arrive, welcome: Ann.welcome, exit: Ann.xmExit, doorsClosing: Ann.xmDoorsClosing },
   exitSegs: xmExitSegs, departSegs: xmDepartSegs,
@@ -34,6 +38,7 @@ export class XmMetro {
     this.dirKey = (line, step) => Object.keys(this.N.LINES[line].dirs).find(d => this.N.LINES[line].dirs[d].step === step);
     this.trains = S.ids.map(i => this.makeTrain(i));
     this.slots = []; this.ride = null; this.legs = 0; this.station = null; this.code = null;
+    this.portals = []; this.activeP = null; this.side = 'station';
     this.buildTunnel();
   }
   makeTrain(i) {
@@ -57,10 +62,12 @@ export class XmMetro {
     root.position.y = TUN_Y; root.setEnabled(false); m1.isPickable = false;
   }
   buildStation(code) {
-    if (this.street) { this.street.dispose(); this.street = null; }
+    // 无缝出口：街区不在这里一律拆掉 —— 能给新站接着用的（福州内河同一片河网）留下来换对齐，其余拆掉；新站每个出口的街区预先建好（关着）
+    const street = this.street; this.street = null;
     if (this.station) this.station.dispose();
     const st = this.S.station(this.scene, code);
     this.station = st; this.code = code;
+    this.setupPortals(code, street);
     this.attach(st);
     // 离开厦门北站台时关掉国铁站房；回到厦门北再打开
     const rail = this.ctx.getRailway && this.ctx.getRailway();
@@ -111,9 +118,9 @@ export class XmMetro {
   update(dt) {
     if (!this.station) return;
     const p = this.ctx.player.position, A = this.ctx.Audio, seated = !!this.ctx.player.seat;
-    if (this.street) { if (this.street.update(this.ctx.player) === 'back') this.backFromStreet(); return; }
+    if (!(this.ride && this.ride.phase === 'cruise')) this.portalTick(p);
+    if (this.street) { const r = this.street.update(this.ctx.player); if (r === 'back') this.backFromStreet(); else if (r === 'kiosk') this.reanchorTo(this.street.wantK); return; }
     if (this.ride && this.ride.phase === 'cruise') return this.cruise(dt);
-    { const p = this.ctx.player.position; if (!this.ride && p.z < -35.2 && p.y > -1 && this.S.streetAt(this.code)) { const ex = exitList(this.N.EXITS[this.code]).find(e => Math.abs(p.x - this.N.O.x - e.x) < 2.4); if (ex) { this.goStreet(ex); return; } } }
     let sound = null;
     const inCar = this.slots.some(o => o.train.root.isEnabled() && this.playerOn(o.train));
     const multi = this.station.platforms.length > 1;
@@ -248,30 +255,125 @@ export class XmMetro {
     this.S.ann.arrive(this.code); this.ctx.Audio.sfx('train.brake', { volume: 0.5 });
     this.ctx.events.emit('ride', { phase: 'arrive', to: this.code, line: r.line, net: this.net });
   }
-  /** 出站：关掉车站，加载出口外的街区（独立场景） */
-  goStreet(ex = this.N.EXITS[this.code]) {
-    const pl = this.ctx.player; this.streetEx = ex;
-    this.station.kit.root.setEnabled(false); this.trains.forEach(t => t.setVisible(false));
-    this.slots.forEach(s => { s.state = 'away'; s.t = 6 + Math.random() * 6; });
-    this.street = this.S.street(this.scene, this.code, ex);
-    const [x, y, z, yaw] = this.street.spawn(); pl.spawn(x, y, z, yaw);
-    try { this.ctx.Audio.cancelAnnouncements(); this.ctx.Audio.trainSound({ speed: 0 }); } catch (_) {}
-    this.ctx.events.emit(this.S.ev, { street: true, code: this.code });
-  }
-  backFromStreet() {
-    const pl = this.ctx.player, ex = this.streetEx || this.N.EXITS[this.code], to = this.street.backTo;
-    this.street.dispose(); this.street = null;
-    // 福州内河：一个街区两个出口亭（西门 C / 西洋 A）—— 从另一个亭子走进去 = 进另一个站
-    if (to && to.code !== this.code) {
-      this.buildStation(to.code);
-      const ex2 = exitList(this.N.EXITS[to.code]).find(e => e.n === to.n) || this.N.EXITS[to.code];
-      this.streetEx = null; pl.spawn(this.N.O.x + ex2.x, 0.05, -34.4, 0);
-      this.ctx.events.emit(this.S.ev, { street: false, code: this.code });
-      return;
+  /* ================= 无缝出口（js/world/exitPortal.js） =================
+   * 每个能走出去的出口 = 一个 portal：{ ex, O = 出口亭原点（世界）, street = 预先建好的街区（对齐到 O）}。
+   * 人在车站一侧（side 'station'）还是街区一侧（'street'）按楼梯上的高度切（-1.2 / -1.8 回差），不传送；
+   * 每帧 portalVis 按镜头决定：街区 full / mouth（亭子周围一小份）/ off，车站 full / mouth（出口通道 + 站厅门洞那块）/ off。 */
+  setupPortals(code, keep = null) {
+    const old = new Map(); for (const P of this.portals) if (P.street) old.set(P.street, P.skey); if (keep && !old.has(keep)) old.set(keep, keep.skey || null);
+    const exits = this.S.streetAt(code) ? exitList(this.N.EXITS[code]) : [];
+    const ports = exits.map(e => ({ ex: e, O: kioskOrigin(this.N, e), skey: (this.S.streetKey || XM_SVC.streetKey)(code, e), street: null }));
+    // 能接着用的街区（同一个 key：福州内河同一片河网），其余先拆（内河换网要先拆旧的，河网数据是全局活绑定）
+    const reuse = new Map(); for (const [st, key] of old) { if (key && ports.some(P => P.skey === key) && !reuse.has(key)) reuse.set(key, st); else { try { st.setMode && st.setMode('off'); st.setEnv && st.setEnv('off'); st.dispose(); } catch (e) { console.warn('street dispose', e); } } }
+    for (const P of ports) {
+      let st = reuse.get(P.skey) || (ports.find(q => q !== P && q.skey === P.skey && q.street) || {}).street;
+      if (!st) { st = this.S.street(this.scene, code, P.ex, P.O); st.skey = P.skey; st.setCols(false); st.setMode('off'); st.setEnv('off'); }
+      reuse.set(P.skey, st); P.street = st;
     }
-    this.station.kit.root.setEnabled(true);
-    pl.spawn(this.N.O.x + ex.x, 0.05, -34.4, 0);
-    this.ctx.events.emit(this.S.ev, { street: false, code: this.code });
+    this.portals = ports; this.side = 'station'; this.activeP = null;
+    if (keep && ports.some(P => P.street === keep)) { this.activeP = ports.find(P => P.street === keep); }
+    for (const P of ports) if (P.street !== (this.activeP && this.activeP.street)) { P.street.setMode('off'); P.street.setEnv('off'); }
+    if (!this.activeP && ports.length) this.setActive(ports[0]);
+  }
+  disposePortals() { const seen = new Set(); for (const P of this.portals) if (P.street && !seen.has(P.street)) { seen.add(P.street); try { P.street.dispose(); } catch (e) { console.warn('street dispose', e); } } this.portals = []; this.activeP = null; this.street = null; this.side = 'station'; if (Render.active) Render.active.forceSky = false; }
+  /** 当前出口（站厅里离谁近就是谁；内河共用街区时把河网对齐到这个出口亭） */
+  setActive(P) {
+    const prev = this.activeP; if (prev === P) return;
+    if (prev && prev.street !== P.street) { prev.street.setMode('off'); prev.street.setEnv('off'); }
+    if (P.street.reanchor && P.street.kioskFor) { const K = P.street.kioskFor(this.code, P.ex); if (K && K !== P.street.K) P.street.reanchor(K, P.O); }
+    this.activeP = P; P.street.setEnv(this.side === 'street' ? 'full' : 'sky');
+  }
+  laneOf(p, m = 0.4) { const lx = p.x - this.N.O.x; return this.portals.find(P => Math.abs(lx - P.ex.x) < XP.HW + m && p.z > XP.Z0 - 0.3 && p.z < XP.KZ + 1.5) || null; }
+  portalTick(p) {
+    if (!this.portals.length || p.y < -100) return;
+    if (this.side === 'station') {
+      // 站厅 / 出口通道里：离哪个出口近就对哪个（回差 1.5 m）
+      const L = this.laneOf(p);
+      if (L) this.setActive(L);
+      else if (p.y > XM_PY + 4 && this.portals.length > 1) { const lx = p.x - this.N.O.x, d = P => Math.abs(lx - P.ex.x), best = this.portals.reduce((a, P) => d(P) < d(a) ? P : a); if (best !== this.activeP && d(best) < d(this.activeP) - 1.5) this.setActive(best); }
+      if (L && L === this.activeP && p.y > -1.2) this.toStreet(L);
+    } else if (p.y < -1.8) { const L = this.laneOf(p); if (L) { if (L !== this.activeP) this.setActive(L); this.toStation(L); } }   // 任何一个出口通道里低于地面 = 回到车站一侧
+  }
+  toStreet(P) {
+    this.side = 'street'; this.street = P.street; this.streetEx = P.ex;
+    P.street.setCols(true); P.street.setMode('full'); P.street.setEnv('full');
+    this.trains.forEach(t => t.setVisible(false));
+    this.slots.forEach(s => { if (s.train !== (this.ride && this.ride.train)) { s.state = 'away'; s.t = 6 + Math.random() * 6; this.doors(s, 0); } });
+    try { this.ctx.Audio.cancelAnnouncements(); this.ctx.Audio.trainSound({ speed: 0 }); } catch (_) {}
+    this.ctx.events.emit(this.S.ev, { street: true, code: this.code, ex: P.ex.n });
+  }
+  toStation(P) {
+    this.side = 'station'; const st = this.street; this.street = null;
+    if (st) { if (st.inside) { st.inside.dispose(); st.inside = null; } st.setCols(false); st.setEnv('sky'); }   // 地下一侧不碰街区的碰撞（内河岸墙 / 边界墙伸到地下）
+    this.ctx.events.emit(this.S.ev, { street: false, code: this.code, ex: P && P.ex.n });
+  }
+  /** 内河：走近另一个出口亭 → 那个站在下面建好（同一片河网接着用），河网平移让这个亭子对上它的出口通道；人 / 镜头同一帧一起挪 */
+  reanchorTo(K) {
+    const st = this.street, pl = this.ctx.player; if (!st || !K) return;
+    if (K.code !== this.code) {
+      st.skey = st.skey || this.activeP.skey;
+      this.buildStation(K.code); this.street = null;
+      const P = this.portals.find(q => q.street === st);
+      if (!P) { console.warn('reanchor: no portal for', K.code); return; }
+    }
+    const P = this.portals.find(q => q.street === st && st.kioskFor(this.code, q.ex) === K) || this.portals.find(q => q.street === st);
+    if (!P) return;
+    const R0 = st.kit.root.position.clone();
+    this.activeP = P; const K2 = st.kioskFor(this.code, P.ex) || K; st.reanchor(K2, P.O);
+    const dx = st.kit.root.position.x - R0.x, dz = st.kit.root.position.z - R0.z;
+    pl.position.x += dx; pl.position.z += dz; pl.collider.computeWorldMatrix(true);
+    const cam = this.scene.activeCamera; if (cam) { cam.position.x += dx; cam.position.z += dz; }
+    this.side = 'street'; this.street = st; this.streetEx = P.ex; st.setCols(true); st.setMode('full'); st.setEnv('full');
+    this.reanchors = (this.reanchors || 0) + 1; this.lastReanchor = { code: this.code, kiosk: K2.code + ':' + K2.n, dx: +dx.toFixed(2), dz: +dz.toFixed(2) };
+    this.ctx.events.emit(this.S.ev, { street: true, code: this.code, ex: P.ex.n, reanchor: true });
+  }
+  /** 列车画不画（main.js 的 layerMask）：街上 / 出口通道里 / 站厅里没对着站台楼梯口时都看不见站台 */
+  trainsHidden(cam) {
+    if (this.side === 'street') return true;
+    if (!this.station) return false; const z = this.station.zoneOf(this.ctx.player.position);
+    if (z.kind === 'exit') return true;
+    if (z.kind !== 'concourse' || !cam || !this.station.platforms.some(P => P.up)) return false;
+    const O = this.N.O.x, bi = this._upBox || (this._upBox = new B.BoundingInfo(new B.Vector3(O - 24.4, -13.2, -8.4), new B.Vector3(O - 9.3, -3.2, 2.8)));
+    return !cam.isInFrustum(bi);
+  }
+  /** 每帧（main.js 在 player.updateCamera 之后）：街区 / 车站各开哪一份 */
+  portalVis(cam) {
+    const P = this.activeP, st = this.station; if (!st || !cam) return;
+    const c = cam.globalPosition || cam.position, p = this.ctx.player.position;
+    let sMode = 'off', tMode = 'full';
+    if (P && p.y > -100) {
+      const X = this.N.O.x + P.ex.x, O = P.O;
+      const hb = P._hole || (P._hole = new B.BoundingInfo(new B.Vector3(X - XP.HW, -3.2, O.z + XP.HZ0 - 1.0), new B.Vector3(X + XP.HW, 0.6, O.z + XP.HZ1 + 0.2)));
+      const laneCol = Math.abs(c.x - X) < XP.HW + 0.6 && c.z > XP.Z0 - 0.5 && c.z < O.z + 1.5;
+      if (this.side === 'street') {
+        sMode = 'full';
+        const lb = P._lane || (P._lane = new B.BoundingInfo(new B.Vector3(X - XP.HW - 0.3, -7, -18.5), new B.Vector3(X + XP.HW + 0.3, 0.2, O.z + XP.HZ1 + 0.2)));
+        tMode = (c.y < -0.3 && laneCol) || (cam.isInFrustum(hb) && cam.isInFrustum(lb)) ? 'mouth' : 'off';
+      } else {
+        // 镜头在出口通道里：车站只看得见通道本身 + 站厅门洞那块（mouth），街区整份开（顺楼梯往上看得到楼、树、路灯）
+        const inLane = laneCol && c.z > XP.Z0 + 3.5 && c.y > XP.YC + 0.3;   // 离楼梯脚 3.5 m 以上：透过 3.9 m 宽的门洞看站厅最多 ±8 m，落在 mouth 的站厅块（±9 m）里
+        const inStation = c.y > XM_PY + 4.5 && c.y < 0.6 && c.z > -18.8 && c.z < O.z + 1.5 && Math.abs(c.x - this.N.O.x) < 26;
+        if (inLane) { const nightS = !!(P.street.night && P.street.night.on); sMode = c.y > -1.0 && !nightS ? 'full' : 'mouth'; tMode = 'mouth'; }   // 夜里地下一侧只用 mouth（压暗的克隆材质；整份街区在室内灯光下会是白天的亮度）
+        else if (inStation && cam.isInFrustum(hb)) sMode = 'mouth';
+      }
+    }
+    if (P) { P.street.setMode(sMode); if (this.side !== 'street') P.street.setEnv('sky'); }
+    if (st.setMode) st.setMode(tMode, P ? 'ex:' + P.ex.n : null);
+    if (Render.active) Render.active.forceSky = this.side !== 'street' && sMode !== 'off';
+    this.vis = { s: sMode, t: tMode, side: this.side, ex: P ? P.ex.n : null };
+  }
+  /** 测试 / 续玩用：直接站到出口亭门口（街区一侧）。平常走楼梯上来不经过这里 */
+  goStreet(ex = this.N.EXITS[this.code]) {
+    const pl = this.ctx.player, P = this.portals.find(q => q.ex === ex) || this.portals.find(q => ex && q.ex.n === ex.n) || this.portals[0];
+    if (!P) return;
+    this.setActive(P); this.toStreet(P);
+    const [x, y, z, yaw] = P.street.spawn(); pl.spawn(x, y, z, yaw);
+  }
+  /** 测试 / SM 旺街闸机用：回到站厅（这个出口通道的楼梯脚，面向站厅） */
+  backFromStreet() {
+    const pl = this.ctx.player, P = this.activeP;
+    this.toStation(P);
+    if (P) pl.spawn(this.N.O.x + P.ex.x, XM_PY + 6.55, XP.Z0 - 1.9, Math.PI);
   }
   // 走楼梯回国铁时，同一帧里 main 先算了 inXm 再由 east.update 拆站：station 可能已为 null
   zoneOf(p) { return this.street ? this.street.zoneOf(p) : this.station ? this.station.zoneOf(p) : { kind: 'xmn', area: 'passage' }; }
@@ -296,6 +398,7 @@ export class XmMetro {
     const rail = this.ctx.getRailway && this.ctx.getRailway();
     if (rail) rail.show('solo');
     if (rail && rail.station && rail.station.onArea) rail.station.onArea('passage');   // 回到国铁换乘通道：站房整份几何（east.js 之后按区再切）
+    this.disposePortals();
     if (this.station) { this.station.dispose(); this.station = null; this.code = null; this.slots = []; }
     this.trains.forEach(t => t.setVisible(false));
     if (!walk) player.spawn(this.N.O.x - 92, -6.45, -80, Math.PI / 2);
@@ -306,6 +409,6 @@ export class XmMetro {
   info() {
     return { code: this.code, ride: this.ride ? { phase: this.ride.phase, line: this.ride.line, step: this.ride.step, next: this.ride.next, hold: this.ride.hold, el: this.ride.el, t: this.ride.t } : null, lastLeg: this.lastLeg || null, preload: this.preload || null, exitWait: this.exitInfo(), lastExit: this.lastExit || null,
       slots: this.slots.map(s => ({ line: s.line, side: s.side.key, step: s.step, state: s.state, t: +s.t.toFixed(1), x: +(s.train.root.position.x - this.N.O.x).toFixed(1), doors: +s.f.toFixed(2) })),
-      station: this.station ? this.station.info() : null, street: this.street ? this.street.info() : null };
+      station: this.station ? this.station.info() : null, street: this.street ? this.street.info() : null, side: this.side, vis: this.vis || null, portals: this.portals.map(P => ({ n: P.ex.n, x: P.ex.x, O: [P.O.x, P.O.z], skey: P.skey, mode: P.street.mode, active: P === this.activeP })), reanchors: this.reanchors || 0, lastReanchor: this.lastReanchor || null };
   }
 }

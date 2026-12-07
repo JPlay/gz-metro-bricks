@@ -145,9 +145,9 @@ async def plat_to_street(pg, code, tag):
     zm = info['zm']
     await auto(pg, [[FO + 2, zm], [FO - 3, zm], [FO - 12, zm]], True); await auto(pg, [[FO - 21.5, zm]], True); await auto(pg, [[FO - 22, -6], [FO - 15, -12]], True)
     s = await st(pg); ok(tag + ':concourse', s['zone'] == 'concourse')
-    await auto(pg, [[FO + ex['x'], -16]], True); await auto(pg, [[FO + ex['x'], -20], [FO + ex['x'], -36]], True)
+    await auto(pg, [[FO + ex['x'], -9.5]], True); await auto(pg, [[FO + ex['x'], 2.0], [FO + ex['x'], 8.6]], True)
     if not await pg.evaluate("!!__game.fzMetro.street"):
-        s = await st(pg); await auto(pg, [[FO + ex['x'], s['pos'][2] - 6], [FO + ex['x'], -36]], True)
+        s = await st(pg); await auto(pg, [[FO + ex['x'], s['pos'][2] + 4], [FO + ex['x'], 8.6]], True)
     street = await pg.evaluate("__game.fzMetro.street ? __game.fzMetro.street.info() : null")
     ok(tag + ':street', street and street['code'] == code)
     return ex, zm
@@ -163,7 +163,7 @@ async def to_attraction(pg, code, tag):
     await walk(pg, list(reversed(path[:-1])) + [[FS, 4], [FS, -4]]); await asyncio.sleep(0.5)
     return ok(tag + ':backFromStreet', not await pg.evaluate("!!__game.fzMetro.street"))
 async def street_to_plat(pg, ex, zm, tag):
-    await auto(pg, [[FO + ex['x'], -20], [FO + ex['x'], -15]], True)
+    await auto(pg, [[FO + ex['x'], -9.5], [FO + ex['x'], -12.5]], True)
     await auto(pg, [[FO - 15, -12], [FO - 22, -6]], True); await auto(pg, [[FO - 21.5, zm], [FO - 12, zm]], True); await auto(pg, [[FO - 3, zm], [FO + 1, zm]], True)
     s = await st(pg); return ok(tag + ':backOnPlatform', s['zone'] == 'platform' and abs(s['pos'][1] + 13) < 0.4)
 def caps_has(caps, *subs): return all(any(sb in c for c in caps) for sb in subs)

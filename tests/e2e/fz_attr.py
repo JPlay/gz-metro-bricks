@@ -59,9 +59,9 @@ async def main():
       await pg.evaluate(f"__game.player.spawn({FO}+2, -12.95, {zm}, -Math.PI/2)"); await asyncio.sleep(1); await jreset(pg)
       await auto(pg, [[FO - 3, zm], [FO - 12, zm]], True); await auto(pg, [[FO - 21.5, zm]], True); await auto(pg, [[FO - 22, -6], [FO - 15, -12]], True)
       s = await st(pg); ok(c + ':concourse', s['zone'] == 'concourse')
-      await auto(pg, [[FO + ex_x, -16]], True); await auto(pg, [[FO + ex_x, -20], [FO + ex_x, -36]], True)
+      await auto(pg, [[FO + ex_x, -9.5]], True); await auto(pg, [[FO + ex_x, 2.0], [FO + ex_x, 8.6]], True)
       if not await pg.evaluate("!!__game.fzMetro.street"):   # 慢机器上 autopilot 一段可能没走完：接着往出口外走
-        s = await st(pg); log('retry exit walk', s['pos']); await auto(pg, [[FO + ex_x, s['pos'][2] - 6], [FO + ex_x, -36]], True)
+        s = await st(pg); log('retry exit walk', s['pos']); await auto(pg, [[FO + ex_x, s['pos'][2] + 4], [FO + ex_x, 8.6]], True)
       s = await st(pg); street = await pg.evaluate("__game.fzMetro.street ? __game.fzMetro.street.info() : null"); R['info'][c] = street
       skey = await pg.evaluate("__game.fzMetro.street ? __game.fzMetro.street.key : null")
       ok(c + ':street', street and street['code'] == sc and skey == c and s['zone'] == 'street')   # 出口亭上街 = 换区（FO → FS），本来就是一跳
@@ -109,7 +109,7 @@ async def main():
       s = await st(pg); back = not await pg.evaluate("!!__game.fzMetro.street")
       ok(c + ':back', back and abs(s['pos'][0] - FO - ex_x) < 2.5 and s['pos'][2] < -33)
       await jreset(pg)
-      await auto(pg, [[FO + ex_x, -20], [FO + ex_x, -15]], True)
+      await auto(pg, [[FO + ex_x, -9.5], [FO + ex_x, -12.5]], True)
       s = await st(pg); ok(c + ':backConcourse', s['zone'] == 'concourse' and abs(s['pos'][1] + 6.5) < 0.3 and await jmax(pg) < TELEPORT)
     R['errors'] = errs(logs); await b.close()
   R['overBudget'] = [k for k, v in R['perf'].items() if v['draws'] > BUDGET['draws'] or v['tris'] > BUDGET['tris']]

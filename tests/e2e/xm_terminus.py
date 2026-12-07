@@ -85,7 +85,7 @@ async def main():
             s = await st(pg); ok('zhl:concourse', s['zone'] == 'concourse', s['pos'])
             ex = await pg.evaluate("(async () => { const S = await import('/js/world/xmStreet.js'); const e=S.XM_EXITS['zhl']; return {x:e.x, n:e.n}; })()")
             ok('zhl:exitIs1', ex['n'] == '1', ex)
-            await auto(pg, [[XO + ex['x'], -16]], True); await auto(pg, [[XO + ex['x'], -20], [XO + ex['x'], -36]], True)
+            await auto(pg, [[XO + ex['x'], -9.5]], True); await auto(pg, [[XO + ex['x'], 2.0], [XO + ex['x'], 8.6]], True)
             street = await pg.evaluate("__game.xmMetro.street ? __game.xmMetro.street.info().code : null")
             ok('zhl:exit1ToStreet', street == 'zhl', street)
             ok('noErrors', not errs(logs), errs(logs)[:5])

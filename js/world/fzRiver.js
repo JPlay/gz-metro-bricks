@@ -21,6 +21,7 @@ import { FZ_EXITS } from '../data/fz-exits.js';
 import { xihuPark, sanfang as sanfangStreet } from './fzAttr.js';
 import { FZ_LINES } from '../data/fz-lines.js';
 import { FzNight } from './fzNight.js';
+import { buildKiosk, nearTest, XP } from './exitPortal.js';
 import { NIGHT, nightWanted, facadeWindows } from '../game/night.js';
 
 const B = window.BABYLON;
@@ -54,6 +55,8 @@ function trunkNormals(G, v0, a, b, r0, r1) {
     G.n[v * 3] = rx / m; G.n[v * 3 + 1] = ry / m; G.n[v * 3 + 2] = rz / m;
   }
 }
+/** KIOSKS 里的键（'fzxm_B' / 'fzqy' …）：出口亭 mouth 子集 / 盖板的名字 */
+const kioskKey = K => Object.keys(KIOSKS).find(k => KIOSKS[k] === K) || K.code;
 export class FzRiverStreet extends XmStreet {
   constructor(scene, code, N, ex) { super(scene, code, { ...N, build: s => s.river() }, ex); }
   /** 不铺默认地面：整片河网自己的岸地；把根节点平移到当前出口亭 */
@@ -63,6 +66,7 @@ export class FzRiverStreet extends XmStreet {
     const K = (this.ex && KIOSKS[this.code + '_' + this.ex.n]) || KIOSKS[this.code] || Object.values(KIOSKS)[0];
     this.K = K; this.others = Object.values(KIOSKS).filter(k => k !== K);
     this.kit.root.position.set(this.O.x - K.x, 0, this.O.z - K.z);
+    this.mouthKey = kioskKey(K);
     this.cellFns = new Map(); this.key = this.net === 'a' ? 'fzriver' : 'fzriver-' + this.net;
     // 3C：登记每块图集区域（标牌 / 景物 + 窗位置），夜里拷一份贴图按区域压暗、点亮约 30% 的窗（白天不用，不改任何像素）
     this.atlasRegs = []; { const A = this.atlas, d0 = A.draw; A.draw = (...a) => { const t = this._aTag; this._aTag = null; const uv = d0.apply(A, a); this.atlasRegs.push({ uv, tag: t ? 'scene' : 'sign', win: t && t.win, grid: t && t.grid }); return uv; }; }
@@ -70,6 +74,44 @@ export class FzRiverStreet extends XmStreet {
   /** 3C：下一次 atlas.draw 是景物（立面 / 店面），win = 窗位置（区域内 0..1 分数），grid = 亮窗上画几格窗棂 */
   sceneTag(win = null, grid = 0) { this._aTag = { win, grid }; }
   kiosk() {}   // 两个亭子在 river() 末尾画（全局几何，不进远近格子）
+  /** 每个出口亭一份 mouth 子集（无缝出口：在地下顺楼梯井往上看时只画当前对齐那个亭子周围） */
+  setupMouths() { for (const K of Object.values(KIOSKS)) this.kit.mouth(kioskKey(K), nearTest(K.x, K.z, 55)); }
+  /** 这个站这个出口在本片河网里的亭子（没有 → null） */
+  kioskFor(code, ex) { return (ex && KIOSKS[code + '_' + ex.n]) || KIOSKS[code] || null; }
+  /** 当前对齐的亭子 key（mouth / 盖板） */
+  get anchorKey() { return kioskKey(this.K); }
+  setMode(mode, key = this.anchorKey) { super.setMode(mode, key); }
+  setEnv(mode) { this.env = mode; if (this.night) this.night.setMode(mode); }
+  /** 出口亭盖板：一个网格，所有不是当前对齐的亭子各盖一块（换索引，不加 draw） */
+  buildLids() {
+    const L = this.lids || []; if (!L.length) return;
+    const g = new Geo(), c = hex('#B9B5AD'); this._lidIdx = {};
+    for (const o of L) { const i0 = g.i.length; g.slab(o.x - XP.HW - 0.01, o.x + XP.HW + 0.01, XP.YT - 0.01, XP.YT, o.z + XP.HZ0 - 0.01, o.z + XP.HZ1 + 0.01, c, { ao: false }); this._lidIdx[o.key] = [i0, g.i.length]; }
+    this._lidAll = g.i.slice();
+    const m = this.lidMesh = g.toMesh('kioskLids', this.scene, bucketMat(this.scene, this.kit.M, 'paint'), this.kit.root); m.isPickable = false; m.computeWorldMatrix(true); m.freezeWorldMatrix();
+    this.setLids();
+  }
+  setLids() {
+    const m = this.lidMesh; if (!m) return; const k = this.anchorKey, out = [];
+    for (const [key, [a, b]] of Object.entries(this._lidIdx)) if (key !== k) for (let i = a; i < b; i++) out.push(this._lidAll[i]);
+    m.setIndices(out, m.getTotalVertices(), false); m.setEnabled(out.length > 0);
+  }
+  /** 换对齐的出口亭（福州内河一片河网好几个亭子）：整片河网平移，让 K2 的亭原点落到 O（世界）；人 / 镜头由 XmMetro 同一帧一起挪 */
+  reanchor(K2, O) {
+    const R = this.kit.root.position, dx = (O.x - K2.x) - R.x, dz = (O.z - K2.z) - R.z;
+    this.K = K2; this.others = Object.values(KIOSKS).filter(k => k !== K2); this.O = { x: O.x, z: O.z }; this.mouthKey = kioskKey(K2);
+    this.homeRid = Object.keys(ROUTES).find(r => K2.pier && ROUTES[r].stops.some(s => s.id === K2.pier)) || this.homeRid;
+    if (Math.abs(dx) > 1e-6 || Math.abs(dz) > 1e-6) { this.kit.shift(dx, dz); if (this.tileCull && this.tileCull.shift) this.tileCull.shift(dx, dz); }
+    this.setLids(); this.lodT = 0;
+    return { dx, dz };
+  }
+  /** 离人最近、不是当前对齐的那个亭子（XmMetro 用：走近了就换对齐） */
+  nearKiosk(p, r = 32) {
+    const w = this.toW(p), dist = o => Math.hypot(w.x - o.x, w.z - (o.z - 2)); let best = null, bd = r;
+    for (const o of this.others) { const d = dist(o); if (d < bd) { bd = d; best = o; } }
+    // 回差：两个亭子挨得近时，要比当前对齐的亭子近 6 m 才换（不在两亭中间来回换）
+    return best && (!this.K || bd < dist(this.K) - 6) ? best : null;
+  }
   /** 2A：西门 B → 西湖公园（原老街区并进来）：牌楼 / 草地 / 沿湖步道 / 观湖亭栈桥 / 远处柳堤和开化寺。
    *  fzAttr.xihuPark 用局部坐标（原点 = 西门 B 亭）写的：这里给它一层平移代理（几何 xf.ox/oz + 碰撞 + 贴图）。 */
   xihuPark() {
@@ -158,7 +200,8 @@ export class FzRiverStreet extends XmStreet {
   }
   after() {
     // 1B：河面水汽远景（200 → 350 m 线性雾；远裁剪保持 420 m，不切天空穹顶）；离开街区时 dispose 还原
-    if (RIVER_HAZE[this.net]) { this.haze = new Haze(this.scene, this.scene.activeCamera, RIVER_HAZE[this.net]); this.haze.apply(); }
+    // 无缝出口：雾 / 夜景都等人真正走上地面才开（FzNight.setMode，见 setEnv）；街区可以在站里先建好
+    this.buildLids();
     if (LOCK) this.lockGates();
     // 2C：一条船线一条船（a 网：A 线 + C 线，同一款船、红篷）；this.boat = 当前和玩家相关的那条（坐着的 > 站在上面的 > 出口亭那条线的）
     this.boats = {}; for (const [rid, c] of Object.entries(ROUTES)) this.boats[rid] = new FzBoat(this, c.route.canopy || 'red', rid);
@@ -174,7 +217,7 @@ export class FzRiverStreet extends XmStreet {
     this.tileCull = installTileCull(this);   // 常开大网格按视锥换索引（不加 draw）
     this.lodT = 0; this.lodNow(true);
     // 3C：夜景（设备本地时间 19:00–06:00 / ?t=night|day 覆盖）；白天什么都不建
-    this.night = new FzNight(this); this.nightT = 0; this.night.set(nightWanted(location.search));
+    this.night = new FzNight(this, this.env || 'off'); this.nightT = 0; this.night.set(nightWanted(location.search));
     // 主循环里 Fuzhou 的 street.update 在 player.updateCamera 之前：快转头时这一拍观察器跑在镜头写完之后，朝向过约 10° / 位置跳变就当帧换索引
     this._tileObs = this.scene.onBeforeRenderObservable.add(() => this.refreshTilesIfTurned());
   }
@@ -2313,19 +2356,7 @@ export class FzRiverStreet extends XmStreet {
   /* ---------- 出口亭（福州地铁）：两个，亭口朝北 ---------- */
   kioskAt(K) {
     const k = this.kit, ex = [FZ_EXITS[K.code], ...(FZ_EXITS[K.code].more || [])].find(e => e.n === K.n) || FZ_EXITS[K.code];
-    const lc = (FZ_LINES[ex.line] || { color: '#C8102E' }).color, P = k.solid, M = k.metal, ox = K.x, oz = K.z, [bz, be] = this.N.brand;
-    const sl = (G, x0, x1, y0, y1, z0, z1, c, o) => G.slab(x0 + ox, x1 + ox, y0, y1, z0 + oz, z1 + oz, c, o);
-    // 2D：东街口 C 亭内地单独铺 2C 花岗岩石板（#ABA497 + granite，同南后街 / 水部步道）。共用预制体其它亭仍用原来的漆面，避免改到已验收的出口亭。
-    if (K.code === 'fzdjk') sl(k.g('granite'), -2.6, 2.6, 0, 0.06, -6.4, 0.4, hex('#ABA497'), NO);
-    else sl(P, -2.6, 2.6, 0, 0.06, -6.4, 0.4, hex('#B9B5AD'), NO);
-    for (let i = 0; i < 10; i++) { const z = -2.8 - i * 0.36, y = -0.18 - i * 0.24; sl(P, -1.8, 1.8, y - 0.08, y, z - 0.36, z, hex(i % 2 ? '#C9C5BD' : '#BDB9B1'), NO); }
-    sl(P, -1.9, 1.9, -3, -2.9, -6.4, -2.6, hex('#1B1E22'), NO);
-    for (const sx of [-1, 1]) { sl(k.glass, sx * 2.5 - 0.02, sx * 2.5 + 0.02, 0.06, 2.9, -6.3, -0.2, hex('#D6EEF8')); k.colSlab(sx * 2.5 - 0.1 + ox, sx * 2.5 + 0.1 + ox, 0, 3, -6.4 + oz, 0.2 + oz); sl(M, sx * 2.5 - 0.08, sx * 2.5 + 0.08, 0, 3.1, 0.1, 0.3, hex('#5C646C'), NO); sl(M, sx * 2.5 - 0.08, sx * 2.5 + 0.08, 0, 3.1, -6.4, -6.2, hex('#5C646C'), NO); }
-    sl(k.glass, -2.5, 2.5, 0.06, 2.9, -6.34, -6.3, hex('#D6EEF8')); k.colSlab(-2.6 + ox, 2.6 + ox, 0, 3, -6.6 + oz, -6.3 + oz);
-    for (const sx of [-1, 1]) { k.rail(sx * 1.9 + ox, -2.6 + oz, sx * 1.9 + ox, -6.2 + oz, 0); }
-    sl(M, -2.9, 2.9, 3.0, 3.25, -6.8, 0.7, hex('#6E767E'), NO);
-    sl(k.g('band'), -2.92, 2.92, 2.75, 3.0, 0.62, 0.72, hex(lc), NO);
-    // 亭子里往下的踏步：岸地三角网在这里挖了洞（tools/fzriver/gen.py），走进去 = 回站
+    const lc = (FZ_LINES[ex.line] || { color: '#C8102E' }).color, [bz, be] = this.N.brand;
     const sign = (c, pw, ph) => {
       c.fillStyle = '#20272E'; c.fillRect(0, 0, pw, ph);
       c.fillStyle = lc; c.fillRect(0, 0, ph, ph); c.fillStyle = '#FFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -2333,8 +2364,10 @@ export class FzRiverStreet extends XmStreet {
       c.textAlign = 'left'; c.font = `800 ${ph * 0.36}px ${FONT}`; c.fillText(bz + `  ${FZ_STATIONS_ZH(K.code)} ${ex.n}出口`, ph * 1.2, ph * 0.38);
       c.font = `600 ${ph * 0.2}px ${FONT_EN}`; c.fillText(be + ` · Exit ${ex.n}`, ph * 1.2, ph * 0.74);
     };
-    this.atlas.quad(ox, 3.55, oz + 0.72, 5.4, 0.62, Math.PI, this.atlas.draw(5.4, 0.62, sign));
-    sl(M, -2.7, 2.7, 3.25, 3.86, 0.6, 0.7, hex('#20272E'), NO);
+    // 无缝出口：共用出口亭（敞开的楼梯井，js/world/exitPortal.js）。2D：东街口 C 亭内地用 2C 花岗岩石板（#ABA497 + granite）
+    buildKiosk(this, K.x, K.z, { lc, sign, key: kioskKey(K), ...(K.code === 'fzdjk' ? { floorG: k.g('granite'), floorCol: hex('#ABA497') } : {}) });
+    // 亭子盖板（不是当前对齐的出口亭时盖住楼梯井：远处看是亭内地面，走近了 XmMetro 换对齐再揭开）
+    (this.lids || (this.lids = [])).push({ key: kioskKey(K), x: K.x, z: K.z });
   }
   /* ---------- 每帧 ---------- */
   lodNow(force) {
@@ -2365,8 +2398,12 @@ export class FzRiverStreet extends XmStreet {
     if (gn.g6day) { const Z = (FZR.a6b && FZR.a6b.zone) || FZR.a6.zone, on = !this.nightLod && p.x > Z[0] - 40 && p.x < Z[2] + 40 && p.z > Z[1] - 40 && p.z < Z[3] + 40; if (force || gn.g6day.isEnabled(false) !== on) gn.g6day.setEnabled(on); }   // 6A/6B 白天组：只白天 + 人在湖前一带
     if (gn.g7day) { const Z = FZR.a7a.zone, on = !this.nightLod && p.x > Z[0] - 20 && p.x < Z[2] + 20 && p.z > Z[1] - 40 && p.z < Z[3] + 40; if (force || gn.g7day.isEnabled(false) !== on) gn.g7day.setEnabled(on); }   // 7A 白天组：只白天 + 人在洋下河一带
     if (gn.g2day) { const on = !this.nightLod && p.z < FZR.c2.z0 + 80; if (force || gn.g2day.isEnabled(false) !== on) gn.g2day.setEnabled(on); }   // 2C 白天组：只白天 + 人在白马河下段 / 彬德一带
-    if (FZR.a8a && FZR.a8a.clip) {   // 8A 南半湖夜里：贴地假 AO（shade）月光下本就看不出，关掉抵夜灯网格那一 draw；6B 那两张远栏杆也关（入湖口一带每个朝向夜 ≤ 白天）；离开 8A / 白天原样
-      const C = FZR.a8a.clip, off = !!NL && p.x > C[0] && p.x < C[2] && p.z > C[1] && p.z < C[3];
+    // 夜灯网格多 1 draw：夜里关掉贴地假 AO（shade，月光下看不出）抵掉，保持夜 ≤ 白天。8A 南半湖原有；西门 B/C（西湖牌楼 / 白马河）同样 +1。
+    const xmK = this.net === 'a' && [KIOSKS.fzxm_B, KIOSKS.fzxm].filter(Boolean);
+    const nearXm = xmK && xmK.some(K => Math.hypot(p.x - K.x, p.z - K.z) < 90);
+    const in8A = FZR.a8a && FZR.a8a.clip && p.x > FZR.a8a.clip[0] && p.x < FZR.a8a.clip[2] && p.z > FZR.a8a.clip[1] && p.z < FZR.a8a.clip[3];
+    if (in8A || nearXm || this._shadeOff) {   // this._shadeOff：离开区域时也要走一遍，把 shade 开回去
+      const off = !!NL && !!(in8A || nearXm);
       if (!this._shadeM) this._shadeM = this.scene.meshes.filter(m => m.name === 'shade' && m.parent && /^fzStreet/.test(m.parent.name));
       if (!this._a6bM) this._a6bM = (this.kit.meshes || []).filter(m => m.metadata && m.metadata.a6bRail);   // 6B 栏杆两张（常驻激活，离 8A 九百多米，夜里本来就看不见）
       if (force || this._shadeOff !== off) { this._shadeOff = off; for (const m of this._shadeM) m.isVisible = !off; for (const m of this._a6bM) m.isVisible = !off; }
@@ -2400,7 +2437,8 @@ export class FzRiverStreet extends XmStreet {
     if (this.haze && p.y > -50) this.haze.reassert();   // 别处（onTunnel 等）关掉了就写回；隧道在 y≈-300，不抢隧道雾
     // 兜底：万一从台阶 / 墙缝掉到地面以下（低帧率一步跨太大），自由下落到水面以下 1 m 就放回最近的岸上（同「回到岸上」的落点）
     if (!pl.seat && !pl.grounded && pl.vy < -3 && p.y < levelAt(w.x, w.z) - 1 && p.y > -40) { const sh = shoreFor(w.x, w.z); if (sh) { pl.spawn(this.wx(sh.x), 0.05, this.wz(sh.z), sh.yaw); this.fellThrough = (this.fellThrough || 0) + 1; } }
-    if (!pl.seat) for (const o of this.others) { const lx = w.x - o.x, lz = w.z - o.z; if (lz < -2.6 && lz > -6 && Math.abs(lx) < 1.9 && p.y < 1.5) { this.backTo = { code: o.code, n: o.n }; return 'back'; } }
+    // 无缝出口：走近另一个出口亭 → XmMetro 换对齐（另一站在下面建好、河网平移），不再走进去就传送
+    if (!pl.seat) { const o = this.nearKiosk(p); if (o) { this.wantK = o; return 'kiosk'; } }
     return super.update(pl);
   }
   /** 落水判定（js/game/water.js 用）：在河道 / 湖面里（不在台阶、浮码头、船上）→ 水面高度 + 上岸点 */
