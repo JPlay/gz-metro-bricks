@@ -506,6 +506,10 @@ export class Station {
       this.escalators.push({ x0: -1, y0: y, x1: 15, y1: MAIN.y, z0, z1, dir, steps: this.escSteps(zc, z1 - z0, ang, len, -1, y), off: 0 });
     }
     k.rail(-1, 9.85, 15, 9.85, y); k.rail(-1, 18.15, 15, 18.15, y); k.rail(15, 9.85, 15, 18.15, y);
+    // 洞口两侧的隐形斜坡板（z 10–18）比可见楼梯/扶梯宽：扶梯外侧那一条（z 10–10.15 / 17.85–18）从站台走上去，
+    // 头会顶在洞口边缘的楼板底面（y-1.2）上卡死。洞口两侧各立一道实心隐形墙（站台地面到楼层地面，不留缝），
+    // 人进不了这一条，扶梯外侧的通道仍是平的站台地面。可见的东西一点没动。
+    for (const [z0, z1] of [[10, 10.15], [17.85, 18]]) { const m = k.colSlab(-1, 15, MAIN.y, y, z0, z1); if (m) m.metadata = { ...(m.metadata || {}), noCam: true }; }
     const destTxt = L.map(l => LINES[l].zh).join(' · ');
     // 下站台的楼梯 / 扶梯口：箭头往下 + 本线色块 + 两头终点
     k.sign(-1.6, y + 3.35, 14, { kind: 'way', w: 7.6, h: 0.9, zh: '站台', en: 'Platforms', badges: [badge(L[0])], arrow: 'down', dirs: termini(L[0], this.code), face: -Math.PI / 2, double: true, back: s.attraction ? this.hallSign('left', { w: 7.6, h: 0.9 }) : { kind: 'exit', arrow: 'up', exits: this.exits }, hang: CY });
