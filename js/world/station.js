@@ -510,6 +510,9 @@ export class Station {
     // 头会顶在洞口边缘的楼板底面（y-1.2）上卡死。洞口两侧各立一道实心隐形墙（站台地面到楼层地面，不留缝），
     // 人进不了这一条，扶梯外侧的通道仍是平的站台地面。可见的东西一点没动。
     for (const [z0, z1] of [[10, 10.15], [17.85, 18]]) { const m = k.colSlab(-1, 15, MAIN.y, y, z0, z1); if (m) m.metadata = { ...(m.metadata || {}), noCam: true }; }
+    // 墙的东头（站台那一侧）再接一小块斜板：沿 z=10.0 / 18.0 慢走过来的人撞上墙头会被顺着斜面轻轻推到扶梯一侧（z≥10.47 / ≤17.53），
+    // 直接走上楼梯，不会停在一堵看不见的墙头前。斜板只有 0.2 m 厚、2.4 m 长，北面（朝楼梯一侧）与墙面平顺相接。
+    for (const sgn of [1, -1]) { const m = k.col(15 + 1.2, (MAIN.y + y) / 2, sgn > 0 ? 10.05 - 0.24 : 28 - (10.05 - 0.24), Math.hypot(2.4, 0.48), y - MAIN.y, 0.2, { ry: sgn * Math.atan2(0.48, 2.4) }); if (m) m.metadata = { ...(m.metadata || {}), noCam: true }; }
     const destTxt = L.map(l => LINES[l].zh).join(' · ');
     // 下站台的楼梯 / 扶梯口：箭头往下 + 本线色块 + 两头终点
     k.sign(-1.6, y + 3.35, 14, { kind: 'way', w: 7.6, h: 0.9, zh: '站台', en: 'Platforms', badges: [badge(L[0])], arrow: 'down', dirs: termini(L[0], this.code), face: -Math.PI / 2, double: true, back: s.attraction ? this.hallSign('left', { w: 7.6, h: 0.9 }) : { kind: 'exit', arrow: 'up', exits: this.exits }, hang: CY });
