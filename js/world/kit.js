@@ -65,6 +65,26 @@ export class Kit {
     return m;
   }
   colSlab(x0, x1, y0, y1, z0, z1, opts) { return this.col((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), opts); }
+  /**
+   * 不可见楔形碰撞（实心）：底面平，顶面从 x0 处的 yt0 斜到 x1 处的 yt1，z 方向厚度 [z0,z1]。
+   * 用来在斜坡（隐形楼梯碰撞板）旁边填实“地面到坡面”之间的空隙，顶面跟着坡走。
+   * 每个面正反两个绕向都放，和 col() 的方盒一样不挑方向。metadata.box 为 null（不参与开洞切割）。
+   */
+  colWedge(x0, x1, yb, yt0, yt1, z0, z1, { name = 'colWedge' } = {}) {
+    const P = [[x0, yb, z0], [x1, yb, z0], [x1, yt1, z0], [x0, yt0, z0], [x0, yb, z1], [x1, yb, z1], [x1, yt1, z1], [x0, yt0, z1]];
+    const quads = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [3, 2, 6, 7], [0, 3, 7, 4], [1, 5, 6, 2]];
+    const pos = [], idx = [];
+    for (const q of quads) for (const t of [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]) for (const tt of [t, [t[0], t[2], t[1]]]) {
+      const b = pos.length / 3; for (const i of tt) pos.push(...P[i]); idx.push(b, b + 1, b + 2);
+    }
+    const vd = new B.VertexData(); vd.positions = pos; vd.indices = idx; const nrm = []; B.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
+    const m = new B.Mesh(name, this.scene); vd.applyToMesh(m);
+    m.parent = this.root; m.isVisible = false; m.checkCollisions = true; m.isPickable = true;
+    m.metadata = { collider: true, box: null, wedge: [x0, x1, yb, yt0, yt1, z0, z1] };
+    m.computeWorldMatrix(true); m.freezeWorldMatrix();
+    this.colliders.push(m);
+    return m;
+  }
   /** 关掉/打开本套 kit 里所有隐形碰撞。根节点 setEnabled(false) 在部分环境（如 iPad）上，冻结的碰撞盒仍可能挡住人。 */
   setCollidersEnabled(v) { for (const m of this.colliders) if (m && !m.isDisposed()) m.checkCollisions = !!v; }
   /** 实心方块 + 碰撞（bucket 默认 paint） */
