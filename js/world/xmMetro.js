@@ -33,7 +33,7 @@ export const XM_TRACK = 7.6;
 export const XM_PSD = 6;
 export const XM_WALL = 10.6;
 export const XM_HALL_X = 36;
-export const XM_TUNNEL_X = 90;
+export const XM_TUNNEL_X = 120;   // 进站起点列车尾在 |x|≈108，隧道要包住整列车
 /** 一站的可走出口：主出口 + ex.more（福州南门兜：G1 于山 + B 乌山） */
 export const exitList = ex => ex ? [ex, ...(ex.more || [])] : [];
 export const XF = { x0: 4, x1: 20, z0: -1.9, z1: 1.9 };   // 吕厝换乘楼梯（L1 地面开洞 → L2）
@@ -294,7 +294,7 @@ export class XmStation {
       for (let x = -XM_HALL_X; x < XM_HALL_X; x += 0.9) C.slab(x, x + 0.26, y - 1.38, y - 1.32, tz - 1.15, tz + 1.15, hex('#9C9A94'), { ao: false });
       Pv.tube([-XM_TUNNEL_X, y + 3.75, tz], [XM_TUNNEL_X, y + 3.75, tz], 0.03, hex('#6B4A2E'), 5);
       const wz = zc + sz * XM_WALL;
-      W.slab(-XM_HALL_X, XM_HALL_X, y - 1.75, y + 4.8, wz - (sz > 0 ? 0 : 0.3), wz + (sz > 0 ? 0.3 : 0), hex(th.wall), { aoTop: true });
+      W.slab(-XM_TUNNEL_X, XM_TUNNEL_X, y - 1.75, y + 4.8, wz - (sz > 0 ? 0 : 0.3), wz + (sz > 0 ? 0.3 : 0), hex(th.wall), { aoTop: true });
       k.colSlab(-XM_HALL_X, XM_HALL_X, y - 1.75, y + 4.8, wz - 0.15, wz + 0.15);
       // 红砖 / 岩石墙裙 + 线路色腰线；3 号线：白色搪瓷板墙 + 云天青腰带（腰带就是线路色，不再另画细腰线）
       if (th.modern) this.modernWall(P, wz, sz, y);
@@ -334,9 +334,16 @@ export class XmStation {
       // 隧道两端
       for (const e of [-1, 1]) {
         const xa = e * XM_HALL_X, xb = e * XM_TUNNEL_X, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
-        C.slab(x0, x1, y - 1.75, y + 3.6, tz - 2.6, tz + 2.6, hex('#A8A6A0'), { ao: false });
-        Pv.slab(xb - e * 0.3, xb, y - 1.75, y + 4.6, tz - 2.6, tz + 2.6, hex('#15181D'), { ao: false });
+        // 空心隧道：两侧墙 + 顶板（原来是一整块实心混凝土，从里面看六个面都是背面被剔掉 → 车窗外星空蓝；广州 station.js 隧道两端就是空心做法）
+        for (const wsd of [-1, 1]) C.slab(x0, x1, y - 1.75, y + 3.6, tz + wsd * 2.3, tz + wsd * 2.6, hex('#A8A6A0'), { ao: false });
+        // 顶板 / 端封往外延伸到外侧墙：隧道外侧墙在 9.9..10.2，外侧墙在 10.6..10.9，中间 0.4 m 缝从车里斜向上看会露天空
+        const zo0 = Math.min(tz - sz * 2.6, wz + sz * 0.3), zo1 = Math.max(tz + sz * 2.6, wz);
+        C.slab(x0, x1, y + 3.6, y + 4.6, Math.min(tz - 2.6, zo0), Math.max(tz + 2.6, zo1), hex('#A09E98'), { ao: false });
+        for (const wsd of [-1, 1]) for (const hh of [0.6, 1.0]) Pv.slab(x0, x1, y + hh, y + hh + 0.05, tz + wsd * 2.15, tz + wsd * 2.3, hex('#3A3F45'), { ao: false });
+        Pv.slab(xb - e * 0.3, xb, y - 1.75, y + 4.6, Math.min(tz - 2.6, zo0), Math.max(tz + 2.6, zo1), hex('#15181D'), { ao: false });   // 远处的深色端封保留
       }
+      // 隧道口外侧（站台段轨行区上方）补顶板：原来站台天花只盖屏蔽门之间（zc±6），轨行区上方是空的 → 从车里往隧道口外 / 斜上方看会露天空
+      C.slab(-XM_HALL_X, XM_HALL_X, y + 3.6, y + 4.6, tz - sz * 2.6, wz, hex('#A09E98'), { ao: false });
     }
     // 侧式站：站台背后一道墙（轨道只在一侧）
     if (sideOnly) {
