@@ -497,7 +497,20 @@ export class Station {
     T.slab(5.85, 6.15, ty, ty + 0.006, -19.8, -12.6, tc, { ao: false }); T.slab(5.85, 6.15, ty, ty + 0.006, -11.4, -3.2, tc, { ao: false });
     T.slab(5.85, 6.15, ty, ty + 0.006, -0.8, 8.6, tc, { ao: false }); T.slab(-2.4, 6.15, ty, ty + 0.006, 8.3, 8.6, tc, { ao: false });
     // —— 去站台的楼梯 + 两部扶梯（洞 x∈[-1,15], z∈[10,18]）
-    k.stairs('x', -1, y, 15, MAIN.y, 10, 18, MAIN.y, FLOOR, { rails: false, visual: [12.2, 15.8] });
+    // 隐形斜坡碰撞板只铺到洞口里面（z 10+HM … 18−HM），不再比可见楼梯/扶梯宽出一截；
+    // 板外侧再各填一块实心楔形（地面到坡面，不留缝，顶面跟着坡走），z 从 10.15 / 17.85（扶梯外沿）到板边。
+    // 这样站台上沿 z≤10 / ≥18 走的人碰不到斜坡也碰不到墙头，一直走平的站台地面；下楼的人沿楔形顶面平顺下到站台，不被推偏。
+    // 两侧用同一段代码、只翻转符号，严格关于 z=14 镜像（下面有运行时自检）。
+    const HM = 0.45, WO = 0.15;
+    k.stairs('x', -1, y, 15, MAIN.y, 10 + HM, 18 - HM, MAIN.y, FLOOR, { rails: false, visual: [12.2, 15.8] });
+    const wedges = [-1, 1].map(sg => {
+      const zi = 14 + sg * (4 - HM), zo = 14 + sg * (4 - WO), slopeUp = 0.05;   // 内侧（板边）/ 外侧（扶梯外沿）
+      const m = k.colWedge(-1, 15, MAIN.y - 0.3, y - slopeUp, MAIN.y - slopeUp, Math.min(zi, zo), Math.max(zi, zo));   // 底面沉进站台地板（-0.3），坡脚处顶面略低于地面，平顺接地
+      m.metadata.noCam = true; return m.metadata.wedge;
+    });
+    const mirrorOK = wedges[0].every((v, i) => (i === 5 ? Math.abs(28 - v - wedges[1][6]) < 1e-9 : i === 6 ? Math.abs(28 - v - wedges[1][5]) < 1e-9 : Math.abs(v - wedges[1][i]) < 1e-9));
+    this.stairEdgeMirrorOK = mirrorOK;
+    if (!mirrorOK) console.warn('[stair-edge] 楼梯口两侧楔形不镜像', wedges);
     this.stairVisual(-1, y, 15, MAIN.y, 12.2, 15.8);
     const ang = Math.atan2(MAIN.y - y, 16), len = Math.hypot(16, y - MAIN.y);
     for (const [z0, z1, dir] of [[10.15, 11.65, -1], [16.35, 17.85, 1]]) {
