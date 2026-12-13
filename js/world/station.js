@@ -501,10 +501,10 @@ export class Station {
     // 板外侧再各填一块实心楔形（地面到坡面，不留缝，顶面跟着坡走），z 从 10.15 / 17.85（扶梯外沿）到板边。
     // 这样站台上沿 z≤10 / ≥18 走的人碰不到斜坡也碰不到墙头，一直走平的站台地面；下楼的人沿楔形顶面平顺下到站台，不被推偏。
     // 两侧用同一段代码、只翻转符号，严格关于 z=14 镜像（下面有运行时自检）。
-    const HM = 0.45, WO = 0.15;
+    const HM = 0.45, WO = 0.15, OV = 0.1;   // OV：楔形内侧压进隐形坡道 10cm，两块之间不留缝
     k.stairs('x', -1, y, 15, MAIN.y, 10 + HM, 18 - HM, MAIN.y, FLOOR, { rails: false, visual: [12.2, 15.8] });
     const wedges = [-1, 1].map(sg => {
-      const zi = 14 + sg * (4 - HM), zo = 14 + sg * (4 - WO), slopeUp = 0.05;   // 内侧（板边）/ 外侧（扶梯外沿）
+      const zi = 14 + sg * (4 - HM - OV), zo = 14 + sg * (4 - WO), slopeUp = 0.03;   // 内侧（板边）/ 外侧（扶梯外沿）
       const m = k.colWedge(-1, 15, MAIN.y - 0.3, y - slopeUp, MAIN.y - slopeUp, Math.min(zi, zo), Math.max(zi, zo));   // 底面沉进站台地板（-0.3），坡脚处顶面略低于地面，平顺接地
       m.metadata.noCam = true; return m.metadata.wedge;
     });
