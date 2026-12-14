@@ -226,7 +226,10 @@ export class Kit {
         for (const q of parts) { const c = this.colSlab(q[0], q[1], q[2], q[3], q[4], q[5], { name: nm }); c.metadata = { ...md, box: q }; keep.push(c); this.colliders.pop(); }
         continue;
       }
-      if (m.metadata && m.metadata.collider && m.getTotalIndices && m.getTotalIndices() > 36 && m.parent === this.root) {
+      // 自定义碰撞网格（内河 fzrLand / fzrDeckC：metadata 只有 collider）按三角形切洞；方盒 / 楔形都带 box 字段，不走这里。
+      // 原来要求索引数 > 36（想跳过 36 个索引的方盒），结果 ≤ 12 个三角形的小块岸地也被跳过 —— 东街口 C 的 fzrLand-2,0 正好 36 个索引，
+      // 楼梯井上段没被挖开，从下往上走到 z≈2.2 就被 y=0 的地面挡住（西洋 A / 水部 C 同样）。
+      if (m.metadata && m.metadata.collider && !('box' in m.metadata) && m.getTotalIndices && m.getTotalIndices() > 0 && m.parent === this.root) {
         const P = m.getVerticesData(B.VertexBuffer.PositionKind), I = m.getIndices();
         if (P && I) { const r = clipGeo({ p: Array.from(P), i: Array.from(I) }, H); if (r.i.length !== I.length || r.p.length !== P.length) {
           const vd = new B.VertexData(); vd.positions = r.p; vd.indices = r.i; vd.normals = []; B.VertexData.ComputeNormals(r.p, r.i, vd.normals);
