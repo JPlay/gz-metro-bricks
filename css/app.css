@@ -545,3 +545,68 @@ body.map-open #netmap .x { visibility: hidden; pointer-events: none; }
 #gfxDemo label input:disabled + span { opacity: .45; }
 #gfxDemo .note { font-size: 11.5px; color: #4a5562; line-height: 1.35; }
 @media (max-width: 760px) { #gfxDemo { top: calc(76px + env(safe-area-inset-top)); width: min(320px, calc(100vw - 24px)); } }
+
+/* 矮横屏（手机横屏、960×540 这类）：面板跟着视口高度收，底部按钮始终完整露出来。
+   高度 ≥ 760 的横屏（1112×834、1280×800、桌面）完全不受影响。 */
+@media (orientation: landscape) and (max-height: 759px) {
+  #tvm .sheet { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); padding: 10px 18px 12px; }
+  #tvm header { flex-wrap: nowrap; }
+  #tvm .ttl .ico { width: 38px; height: 38px; }
+  #tvm .ttl b { font-size: 24px; }
+  #tvm .seg { padding: 4px; }
+  #tvm .seg button { height: 46px; font-size: 20px; }
+  #tvm .x { width: 56px; height: 56px; }
+  #tvm .x .ico { width: 28px; height: 28px; }
+  #tvm main { margin-top: 8px; }
+  #tvm .tabs .ln { height: 48px; min-width: 112px; }
+  #tvm .tabs .ln b { font-size: 28px; }
+  #tvm .ask { font-size: 21px; }
+  #tvm .mapbox { margin-top: 8px; }
+  #tvm .mapbox svg { max-height: calc(100vh - 290px); max-height: calc(100dvh - 290px); }
+  #tvm .bar { margin-top: 8px; min-height: 68px; }
+  #tvm .bar .dest b { font-size: 32px; }
+  #tvm .bar .fare b { font-size: 40px; }
+  #tvm .go { height: 58px; border-radius: 29px; font-size: 23px !important; }
+  #tvm .go .ico { width: 32px; height: 32px; }
+  /* 投币 */
+  #tvm .pay .left, #tvm .pay .right { gap: 10px; }
+  #tvm .slotbox { height: min(210px, calc(100vh - 300px), calc(100dvh - 300px)); }
+  #tvm .money .coin1 { width: min(150px, calc(100vh - 330px), calc(100dvh - 330px)); height: min(150px, calc(100vh - 330px), calc(100dvh - 330px)); }
+  #tvm .money .note5 { height: min(118px, calc(79vh - 260px), calc(79dvh - 260px)); }
+  #tvm .back { height: 50px; }
+  /* 出票：机器按高度等比缩小 */
+  #tvm .drop { padding: 4px 0 2px; }
+  #tvm .mach { zoom: min(1, calc((100vh - 130px) / 400px)); zoom: min(1, calc((100dvh - 130px) / 400px)); }
+  /* 羊城通 */
+  #tvm .cardstep { gap: 12px; padding: 8px 0 4px; }
+  #tvm .bigcard .ycard { width: min(300px, calc(160vh - 620px), calc(160dvh - 620px)); height: min(188px, calc(100vh - 388px), calc(100dvh - 388px)); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #tvm .sheet { padding: 6px 16px 8px; border-radius: 26px; }
+  #tvm .ttl .ico { width: 32px; height: 32px; }
+  #tvm .ttl b { font-size: 21px; }
+  #tvm .seg button { height: 38px; font-size: 18px; padding: 0 16px 0 10px; }
+  #tvm .seg .tok { width: 26px; height: 26px; } #tvm .seg .ycard { width: 38px; height: 25px; }
+  #tvm .x { width: 46px; height: 46px; }
+  #tvm main { margin-top: 6px; }
+  #tvm .tabs .ln { height: 40px; min-width: 100px; font-size: 18px; }
+  #tvm .tabs .ln b { font-size: 24px; }
+  #tvm .ask { font-size: 19px; }
+  #tvm .mapbox { margin-top: 6px; padding: 3px 4px; }
+  #tvm .mapbox svg { max-height: calc(100vh - 226px); max-height: calc(100dvh - 226px); }
+  #tvm .bar { margin-top: 6px; min-height: 54px; padding: 4px 6px 4px 20px; }
+  #tvm .bar .dest { font-size: 19px; } #tvm .bar .dest b { font-size: 27px; }
+  #tvm .bar .fare b { font-size: 34px; }
+  #tvm .go { height: 48px; border-radius: 24px; font-size: 21px !important; padding: 0 24px 0 16px; }
+  #tvm .go .ico { width: 28px; height: 28px; }
+  #tvm .trip { font-size: 22px; } #tvm .trip .to { font-size: 28px; }
+  #tvm .pips i { width: 26px; height: 26px; }
+  #tvm .paid { font-size: 18px; } #tvm .paid b { font-size: 24px; }
+  #tvm .back { height: 42px; font-size: 18px; }
+  #tvm .mach { zoom: min(1, calc((100vh - 100px) / 400px)); zoom: min(1, calc((100dvh - 100px) / 400px)); }
+  #tvm .cardstep { gap: 8px; padding: 2px 0; }
+  #tvm .cardstep .msg b { font-size: 28px; }
+  #tvm .cardstep .msg span { font-size: 19px; }
+  #tvm .bigcard .ycard { height: min(188px, calc(100vh - 300px), calc(100dvh - 300px)); width: min(300px, calc(160vh - 480px), calc(160dvh - 480px)); }
+}
+
